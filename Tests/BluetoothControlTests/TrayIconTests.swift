@@ -1,0 +1,101 @@
+import AppKit
+import Testing
+@testable import BluetoothControl
+
+@MainActor
+struct TrayIconTests {
+    @Test func exclamationIndicatorHasReadableStrokeWidth() throws {
+        let mark = try #require(TrayIcon.indicatorArtwork(.symbol("exclamationmark")))
+        #expect(mark.size.width >= 2)
+        #expect(mark.size.height == TrayIcon.indicatorHeight)
+    }
+    @Test func indicatorOriginAlignsToDisplayPixels() {
+        #expect(TrayIcon.alignedOrigin(13.48, scale: 2) == 13.5)
+        #expect(TrayIcon.alignedOrigin(13.48, scale: 1) == 13)
+    }
+    @Test func previewCycleVisitsEveryStateAndWraps() {
+        var state = TrayState.idle
+        var visited: [TrayState] = []
+        for _ in TrayState.allCases {
+            visited.append(state)
+            state = state.nextPreview
+        }
+        #expect(state == .idle)
+        #expect(Set(visited) == Set(TrayState.allCases))
+    }
+
+    @Test func visibleIndicatorArtworkHasConsistentHeight() throws {
+        var visibleHeights: [Int] = []
+        for indicator in [TrayIndicator.count(2), .symbol("battery.25percent"), .symbol("nosign"), .symbol("exclamationmark")] {
+            let artwork = try #require(TrayIcon.indicatorArtwork(indicator))
+            #expect(artwork.size.height == TrayIcon.indicatorHeight)
+            let bitmap = try #require(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 160, pixelsHigh: 40,
+                bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+            bitmap.size = NSSize(width: 40, height: 10)
+            let context = try #require(NSGraphicsContext(bitmapImageRep: bitmap))
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = context
+            context.cgContext.scaleBy(x: 4, y: 4)
+            artwork.draw(in: NSRect(x: 0, y: 0, width: artwork.size.width, height: artwork.size.height))
+            context.flushGraphics()
+            NSGraphicsContext.restoreGraphicsState()
+            let rows = (0..<40).filter { y in
+                (0..<160).contains { x in (bitmap.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0.05 }
+            }
+            visibleHeights.append((rows.last ?? 0) - (rows.first ?? 0) + 1)
+        }
+        #expect((visibleHeights.max() ?? 0) - (visibleHeights.min() ?? 0) <= 2)
+        let battery = try #require(TrayIcon.indicatorArtwork(.symbol("battery.25percent")))
+        #expect(battery.size.width > battery.size.height)
+        let icon = try #require(TrayIcon.image(for: .connected, connectedCount: 2, dynamic: true))
+        #expect(icon.size.height == 19)
+    }
+    @Test func oneIndicatorIsChosenForEachTrayState() {
+        #expect(TrayIcon.indicator(for: .connected, connectedCount: 2) == .count(2))
+        #expect(TrayIcon.indicator(for: .connected, connectedCount: 0) == .none)
+        #expect(TrayIcon.indicator(for: .blockedRecently, connectedCount: 2) == .symbol("nosign"))
+        #expect(TrayIcon.indicator(for: .lowBattery, connectedCount: 2) == .symbol("battery.25percent"))
+        #expect(TrayIcon.indicator(for: .unauthorized, connectedCount: 2) == .symbol("exclamationmark"))
+        #expect(TrayIcon.indicator(for: .off, connectedCount: 2) == .none)
+        #expect(TrayIcon.indicator(for: .idle, connectedCount: 0) == .none)
+    }
+
+    @Test func doubleDigitCountExpandsToAvoidClipping() throws {
+        let one = try #require(TrayIcon.image(for: .connected, connectedCount: 1, dynamic: true))
+        let many = try #require(TrayIcon.image(for: .connected, connectedCount: 12, dynamic: true))
+        #expect(many.size.width > one.size.width)
+    }
+
+    @Test func warningIndicatorReplacesCountWithoutChangingWidthByCount() throws {
+        let blockedOne = try #require(TrayIcon.image(for: .blockedRecently, connectedCount: 1, dynamic: true))
+        let blockedMany = try #require(TrayIcon.image(for: .blockedRecently, connectedCount: 12, dynamic: true))
+        let batteryOne = try #require(TrayIcon.image(for: .lowBattery, connectedCount: 1, dynamic: true))
+        let batteryMany = try #require(TrayIcon.image(for: .lowBattery, connectedCount: 12, dynamic: true))
+
+        #expect(blockedOne.size == blockedMany.size)
+        #expect(batteryOne.size == batteryMany.size)
+        #expect(TrayState.blockedRecently.toolTip(connectedCount: 2)
+                == "Blocked an auto-connect — 2 devices connected")
+        #expect(TrayState.lowBattery.accessibilityDescription(connectedCount: 1)
+                == "Bluetooth Control — low battery — 1 device connected")
+    }
+
+    @Test func idleOffAndUnauthorizedIndicatorsHaveExpectedAppearance() throws {
+        let idle = try #require(TrayIcon.image(for: .idle, connectedCount: 0, dynamic: true))
+        let off = try #require(TrayIcon.image(for: .off, connectedCount: 0, dynamic: true))
+        let unauthorized = try #require(TrayIcon.image(for: .unauthorized, connectedCount: 0, dynamic: true))
+
+        #expect(idle.size == off.size)
+        #expect(unauthorized.size.width >= idle.size.width)
+    }
+
+    @Test func disablingDynamicIconReturnsThePlainIconRegardlessOfStateAndCount() throws {
+        let connected = try #require(TrayIcon.image(for: .connected, connectedCount: 1, dynamic: false))
+        let blocked = try #require(TrayIcon.image(for: .blockedRecently, connectedCount: 12, dynamic: false))
+
+        #expect(connected.size == blocked.size)
+        #expect(connected.accessibilityDescription == "Bluetooth Control")
+        #expect(blocked.accessibilityDescription == "Bluetooth Control")
+    }
+}

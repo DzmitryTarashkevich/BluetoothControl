@@ -1,0 +1,78 @@
+#!/bin/sh
+# Shared build and release settings for the pinned SwiftPM artifact.
+SPARKLE_ARTIFACT_DIR="$PWD/.build/artifacts/sparkle/Sparkle"
+SPARKLE_KEY_ACCOUNT="${SPARKLE_KEY_ACCOUNT:-bluetooth-control}"
+
+sparkle_error() {
+    echo "error: $*" >&2
+    exit 1
+}
+
+require_https() {
+    if ! printf '%s' "$1" | LC_ALL=C grep -Eq '^https://[[:alnum:]][[:alnum:].-]*(:[0-9]+)?/[^[:space:]?#]+$'; then
+        sparkle_error "$2 must be an HTTPS URL"
+    fi
+}
+
+validate_sparkle_config() {
+    if [ -z "${APPCAST_URL:-}" ] || [ -z "${SPARKLE_PUBLIC_KEY:-}" ]; then
+        sparkle_error "APPCAST_URL and SPARKLE_PUBLIC_KEY must be set together"
+    fi
+    require_https "$APPCAST_URL" APPCAST_URL
+    if ! printf '%s' "$SPARKLE_PUBLIC_KEY" | LC_ALL=C grep -Eq '^[A-Za-z0-9+/]{43}=$'; then
+        sparkle_error "SPARKLE_PUBLIC_KEY must be a base64-encoded Sparkle EdDSA public key"
+    fi
+}
+
+require_build_number() {
+    if ! printf '%s' "$1" | LC_ALL=C grep -Eq '^[1-9][0-9]{0,14}$'; then
+        sparkle_error "$2 must be a positive integer of up to 15 digits"
+    fi
+}
+
+appcast_value() {
+    xmllint --nonet --xpath "string(/rss/channel/item[1]/$2)" "$1"
+}
+
+prepare_stable_appcast() {
+    # Inspect only a previously verified feed. generate_appcast keeps older items so
+    # users who skip this release can still cross a major-version boundary later.
+    [ "$("$SPARKLE_ARTIFACT_DIR/bin/generate_keys" --account "$SPARKLE_KEY_ACCOUNT" -p)" = "$SPARKLE_PUBLIC_KEY" ] ||
+        sparkle_error "the Keychain account $SPARKLE_KEY_ACCOUNT must match SPARKLE_PUBLIC_KEY"
+
+    if [ -n "$PREVIOUS_APPCAST" ]; then
+        "$SPARKLE_ARTIFACT_DIR/bin/sign_update" --account "$SPARKLE_KEY_ACCOUNT" --verify "$PREVIOUS_APPCAST"
+        previous_build="$(appcast_value "$PREVIOUS_APPCAST" "*[local-name()='version']")"
+        require_build_number "$previous_build" "the previous stable build number"
+        [ "$BUILD_NUMBER" -gt "$previous_build" ] ||
+            sparkle_error "BUILD_NUMBER must exceed the last stable build ($previous_build)"
+        previous_threshold="$(appcast_value "$PREVIOUS_APPCAST" "*[local-name()='minimumAutoupdateVersion']")"
+        if [ -z "$MINIMUM_AUTOUPDATE_VERSION" ]; then
+            MINIMUM_AUTOUPDATE_VERSION="$previous_threshold"
+        elif [ -n "$previous_threshold" ] && [ "$MINIMUM_AUTOUPDATE_VERSION" -lt "$previous_threshold" ]; then
+            sparkle_error "MINIMUM_AUTOUPDATE_VERSION cannot go below the last stable threshold ($previous_threshold)"
+        fi
+    fi
+}
+
+generate_stable_appcast() (
+    archive="$1"
+    appcast_dir="$(dirname "$archive")"
+    if [ -n "$PREVIOUS_APPCAST" ]; then
+        cp "$PREVIOUS_APPCAST" "$appcast_dir/appcast.xml"
+    fi
+    cp "$RELEASE_NOTES" "${archive%.zip}.${RELEASE_NOTES##*.}"
+    set -- --account "$SPARKLE_KEY_ACCOUNT" --versions "$BUILD_NUMBER" \
+        --maximum-deltas 0 --maximum-versions 0 --embed-release-notes \
+        --download-url-prefix "${UPDATE_DOWNLOAD_URL_PREFIX%/}/"
+    if [ -n "$MINIMUM_AUTOUPDATE_VERSION" ]; then
+        set -- "$@" --major-version "$MINIMUM_AUTOUPDATE_VERSION"
+    fi
+    "$SPARKLE_ARTIFACT_DIR/bin/generate_appcast" "$@" "$appcast_dir"
+    appcast="$appcast_dir/appcast.xml"
+    [ "$(appcast_value "$appcast" "*[local-name()='version']")" = "$BUILD_NUMBER" ] ||
+        sparkle_error "the generated appcast is missing the new build"
+    "$SPARKLE_ARTIFACT_DIR/bin/sign_update" --account "$SPARKLE_KEY_ACCOUNT" --verify "$appcast"
+    signature="$(appcast_value "$appcast" "enclosure/@*[local-name()='edSignature']")"
+    "$SPARKLE_ARTIFACT_DIR/bin/sign_update" --account "$SPARKLE_KEY_ACCOUNT" --verify "$archive" "$signature"
+)

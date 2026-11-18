@@ -1,0 +1,91 @@
+import Combine
+import Foundation
+@testable import BluetoothControl
+
+@MainActor
+final class FakeController: BluetoothControlling {
+    struct Device { var name: String; var connected: Bool }
+
+    var devices: [String: Device] = [:]
+    var disconnectSucceeds = true
+    private(set) var forceDisconnectCalls: [String] = []
+    private(set) var observed: Set<String> = []
+
+    func add(_ address: String, name: String = "Device", connected: Bool = false) {
+        devices[address] = Device(name: name, connected: connected)
+    }
+
+    func setConnected(_ address: String, _ connected: Bool) {
+        devices[address]?.connected = connected
+    }
+
+    func enumeratePaired(includeBattery: Bool) -> [PairedDevice] {
+        devices.map { PairedDevice(address: $0.key, name: $0.value.name, isConnected: $0.value.connected,
+                                   kind: .unknown, battery: nil) }
+    }
+
+    func isConnected(_ address: String) -> Bool { devices[address]?.connected ?? false }
+    func name(of address: String) -> String { devices[address]?.name ?? address }
+
+    func forceDisconnect(address: String) async -> Bool {
+        forceDisconnectCalls.append(address)
+        if disconnectSucceeds { devices[address]?.connected = false }
+        return disconnectSucceeds
+    }
+
+    func observeDisconnect(address: String) { observed.insert(address) }
+    func forgetDisconnectObserver(address: String) { observed.remove(address) }
+}
+
+@MainActor
+final class FakeNotifier: BlockNotifying {
+    private(set) var blocked: [String] = []
+    private(set) var storms: [String] = []
+
+    func notifyBlocked(address: String, name: String, enabled: Bool) {
+        if enabled { blocked.append(address) }
+    }
+
+    func notifyStorm(name: String, enabled: Bool) {
+        if enabled { storms.append(name) }
+    }
+}
+
+/// Manual clock: time only moves via `advance`, which runs due scheduled work in order.
+@MainActor
+final class TestClock: AppClock {
+    private struct Job { let id: Int; let due: Date; let work: @MainActor () -> Void }
+
+    private(set) var now = Date(timeIntervalSince1970: 1_000_000)
+    private var jobs: [Job] = []
+    private var cancelled: Set<Int> = []
+    private var nextID = 0
+
+    func schedule(after delay: TimeInterval, _ work: @escaping @MainActor () -> Void) -> AnyCancellable {
+        nextID += 1
+        let id = nextID
+        jobs.append(Job(id: id, due: now.addingTimeInterval(delay), work: work))
+        return AnyCancellable { [weak self] in
+            MainActor.assumeIsolated { _ = self?.cancelled.insert(id) }
+        }
+    }
+
+    func advance(by seconds: TimeInterval) {
+        let target = now.addingTimeInterval(seconds)
+        while let next = jobs.filter({ $0.due <= target && !cancelled.contains($0.id) })
+                .min(by: { $0.due < $1.due }) {
+            jobs.removeAll { $0.id == next.id }
+            now = next.due
+            next.work()
+        }
+        jobs.removeAll { cancelled.contains($0.id) }
+        now = target
+    }
+}
+
+func makeDefaults() -> UserDefaults {
+    let name = "BluetoothControlTests.\(UUID().uuidString)"
+    let defaults = UserDefaults(suiteName: name)!
+    defaults.removePersistentDomain(forName: name)
+    return defaults
+}

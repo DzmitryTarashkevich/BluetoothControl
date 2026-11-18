@@ -1,0 +1,137 @@
+#!/bin/sh
+# Create a universal distribution archive. Self-signed releases are not notarized.
+#
+# For self-signed releases set RELEASE_CHANNEL=self-signed and SIGN_IDENTITY
+# to the fingerprint in release-signing-fingerprint. Developer ID releases
+# also require NOTARY_PROFILE, APPCAST_URL and SPARKLE_PUBLIC_KEY.
+set -eu
+
+cd "$(dirname "$0")"
+. ./scripts/sparkle.sh
+
+die() {
+    echo "error: $*" >&2
+    exit 1
+}
+
+RELEASE_CHANNEL="${RELEASE_CHANNEL:-developer-id}"
+case "$RELEASE_CHANNEL" in
+    self-signed)
+        [ -n "${SIGN_IDENTITY:-}" ] && [ "$SIGN_IDENTITY" != "-" ] || die "self-signed release requires a persistent signing identity"
+        [ -f release-signing-fingerprint ] || die "release-signing-fingerprint is required; establish and back up the release identity first"
+        expected_identity="$(tr -d '[:space:]' < release-signing-fingerprint)"
+        [ "$SIGN_IDENTITY" = "$expected_identity" ] || die "SIGN_IDENTITY does not match the pinned release fingerprint"
+        [ "${#expected_identity}" -eq 40 ] || die "invalid release fingerprint"
+        case "$expected_identity" in *[!0-9A-F]*) die "invalid release fingerprint" ;; esac
+        SIGN_TIMESTAMP=--timestamp=none
+        REQUIRE_LIBRARY_VALIDATION=0
+        ;;
+    developer-id)
+        [ -n "${SIGN_IDENTITY:-}" ] && [ "$SIGN_IDENTITY" != "-" ] || die "SIGN_IDENTITY is required (a Developer ID Application certificate)."
+        [ -n "${NOTARY_PROFILE:-}" ] || die "NOTARY_PROFILE is required (a stored notarytool keychain profile)."
+        validate_sparkle_config
+        SIGN_TIMESTAMP=--timestamp
+        REQUIRE_LIBRARY_VALIDATION=1
+        ;;
+    *) die "unknown RELEASE_CHANNEL: $RELEASE_CHANNEL" ;;
+esac
+
+if ! security find-identity -v -p codesigning |
+    awk -v identity="$SIGN_IDENTITY" -v channel="$RELEASE_CHANNEL" \
+        'index($0, identity) && (channel != "developer-id" || /"Developer ID Application: /) { found = 1 } END { exit !found }'; then
+    die "signing identity not found or not trusted for code signing: $SIGN_IDENTITY"
+fi
+
+VERSION="$(sh ./scripts/release-version.sh)"
+
+BUILD_NUMBER="${BUILD_NUMBER:-$(git rev-list --count HEAD 2>/dev/null || date -u +%Y%m%d%H%M%S)}"
+require_build_number "$BUILD_NUMBER" BUILD_NUMBER
+APP_NAME="Bluetooth Control"
+APP_PATH=".build/$APP_NAME.app"
+DIST_DIR="dist"
+ZIP_PATH="$DIST_DIR/BluetoothControl-$VERSION.zip"
+[ ! -e "$ZIP_PATH" ] || die "release archive already exists: $ZIP_PATH"
+
+RELEASE_PRERELEASE="${RELEASE_PRERELEASE:-0}"
+case "$RELEASE_PRERELEASE" in 0|1) ;; *) die "RELEASE_PRERELEASE must be 0 or 1" ;; esac
+if [ "$RELEASE_CHANNEL" = developer-id ] && [ "$RELEASE_PRERELEASE" = 0 ]; then
+    require_https "${UPDATE_DOWNLOAD_URL_PREFIX:-}" UPDATE_DOWNLOAD_URL_PREFIX
+    [ -f "${RELEASE_NOTES:-}" ] || die "RELEASE_NOTES must name the stable release notes file"
+    case "$RELEASE_NOTES" in *.md|*.html|*.txt) ;; *) die "RELEASE_NOTES must be .md, .html or .txt" ;; esac
+    PREVIOUS_APPCAST="${PREVIOUS_APPCAST:-}"
+    if [ -z "$PREVIOUS_APPCAST" ] && [ -f "$DIST_DIR/appcast.xml" ]; then
+        PREVIOUS_APPCAST="$DIST_DIR/appcast.xml"
+    fi
+    [ -z "$PREVIOUS_APPCAST" ] || [ -f "$PREVIOUS_APPCAST" ] || die "PREVIOUS_APPCAST does not exist"
+    MINIMUM_AUTOUPDATE_VERSION="${MINIMUM_AUTOUPDATE_VERSION:-}"
+    if [ -n "$MINIMUM_AUTOUPDATE_VERSION" ]; then
+        require_build_number "$MINIMUM_AUTOUPDATE_VERSION" MINIMUM_AUTOUPDATE_VERSION
+        [ "$MINIMUM_AUTOUPDATE_VERSION" -le "$BUILD_NUMBER" ] || die "MINIMUM_AUTOUPDATE_VERSION exceeds BUILD_NUMBER"
+    fi
+fi
+
+echo ">> building universal release $VERSION ($BUILD_NUMBER)"
+NO_INSTALL=1 \
+SIGN_IDENTITY="$SIGN_IDENTITY" \
+SIGN_TIMESTAMP="$SIGN_TIMESTAMP" \
+REQUIRE_LIBRARY_VALIDATION="$REQUIRE_LIBRARY_VALIDATION" \
+SIGN_NESTED=1 \
+VERSION="$VERSION" \
+BUILD_NUMBER="$BUILD_NUMBER" \
+SWIFT_BUILD_ARGS="--arch arm64 --arch x86_64" \
+sh ./build.sh
+
+codesign --verify --deep --strict --verbose=2 "$APP_PATH"
+codesign -dvv "$APP_PATH" 2>&1
+for binary in "$APP_PATH/Contents/MacOS/BluetoothControl" "$APP_PATH/Contents/MacOS/BatteryProbe"; do
+    for arch in arm64 x86_64; do
+        lipo "$binary" -verify_arch "$arch"
+    done
+done
+
+if [ "$RELEASE_CHANNEL" = developer-id ] && [ "$RELEASE_PRERELEASE" = 0 ]; then
+    prepare_stable_appcast
+fi
+
+WORK_DIR="$(mktemp -d "$PWD/.build/updater-release.XXXXXX")"
+trap 'rm -rf "$WORK_DIR"' EXIT
+trap 'exit 1' HUP INT TERM
+WORK_ZIP="$WORK_DIR/${ZIP_PATH##*/}"
+echo ">> creating release archive"
+ditto -c -k --keepParent "$APP_PATH" "$WORK_ZIP"
+
+if [ "$RELEASE_CHANNEL" = developer-id ]; then
+    echo ">> submitting for notarization"
+    xcrun notarytool submit "$WORK_ZIP" --keychain-profile "$NOTARY_PROFILE" --wait \
+        --output-format json > "$WORK_DIR/submission.json" ||
+        [ -s "$WORK_DIR/submission.json" ] || die "notarization submission failed"
+    submission_id="$(plutil -extract id raw -o - "$WORK_DIR/submission.json")" ||
+        die "notarization did not return a submission ID"
+    xcrun notarytool log "$submission_id" --keychain-profile "$NOTARY_PROFILE"
+    [ "$(plutil -extract status raw -o - "$WORK_DIR/submission.json")" = Accepted ] ||
+        die "Apple did not accept notarization submission $submission_id"
+
+    echo ">> stapling notarization ticket"
+    xcrun stapler staple "$APP_PATH"
+    rm "$WORK_ZIP"
+    ditto -c -k --keepParent "$APP_PATH" "$WORK_ZIP"
+    ditto -x -k "$WORK_ZIP" "$WORK_DIR/extracted"
+    xcrun stapler validate "$WORK_DIR/extracted/$APP_NAME.app"
+    syspolicy_check distribution "$WORK_DIR/extracted/$APP_NAME.app"
+
+    if [ "$RELEASE_PRERELEASE" = 0 ]; then
+        generate_stable_appcast "$WORK_ZIP"
+    fi
+else
+    echo ">> self-signed release: not notarized; Gatekeeper approval is required"
+fi
+
+mkdir -p "$DIST_DIR"
+mv -n "$WORK_ZIP" "$ZIP_PATH"
+[ ! -e "$WORK_ZIP" ] || die "release archive already exists: $ZIP_PATH"
+if [ -f "$WORK_DIR/appcast.xml" ]; then
+    mv "$WORK_DIR/appcast.xml" "$DIST_DIR/appcast.xml"
+    echo ">> signed stable feed: $DIST_DIR/appcast.xml"
+fi
+echo ">> release archive: $ZIP_PATH"
+shasum -a 256 "$ZIP_PATH"

@@ -1,0 +1,31 @@
+.build/
+/dist/
+*.app/
+.DS_Store
+.swiftpm/
+spike/.build/
+Resources/AppIcon.iconset/
+
+# Scratch icon drafts kept locally but not published. The canonical icon lives in
+# Resources/AppIcon.icns; icon.png is the documented generation input (see ICON.md).
+/icon bt system settings.png
+/icon cropped for tray.png
+/icon cropped for tray v2.png
+/FreeSample-Vectorizer-io-icon cropped for tray.svg
+.signing-identity
+
+# Local agent settings and rollback copies.
+/.claude/
+/.codex/
+/.task-refactor-backup/
+
+# Local credentials and exported signing identities.
+/.env
+/.env.local
+*.p8
+*.p12
+*.pfx
+*.key
+
+# A maintainer can add a local fingerprint for the private test channel.
+/release-signing-fingerprint
