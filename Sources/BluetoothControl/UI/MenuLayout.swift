@@ -41,4 +41,13 @@ extension View {
     func menuRowInset() -> some View {
         padding(.horizontal, MenuLayout.contentInset)
     }
+
+    /// A shared highlight for a menu row, outside its content line.
+    func menuRowHighlight(_ active: Bool) -> some View {
+        background {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(active ? Color(nsColor: .unemphasizedSelectedContentBackgroundColor) : Color.clear)
+                .padding(.horizontal, MenuLayout.pillInset)
+        }
+    }
 }

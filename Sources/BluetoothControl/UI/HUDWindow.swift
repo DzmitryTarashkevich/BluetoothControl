@@ -345,10 +345,16 @@ private struct HUDToast: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: model.symbolName)
-                .font(.system(size: 18, weight: .regular))
-                .foregroundStyle(.primary)
-                .frame(width: 22)
+            Group {
+                if model.intent == .wakePaused {
+                    AutoConnectBlockIcon()
+                } else {
+                    Image(systemName: model.symbolName)
+                        .font(.system(size: 18, weight: .regular))
+                }
+            }
+            .foregroundStyle(.primary)
+            .frame(width: 22)
 
             Text(model.deviceName)
                 .font(.system(size: 13, weight: .semibold))

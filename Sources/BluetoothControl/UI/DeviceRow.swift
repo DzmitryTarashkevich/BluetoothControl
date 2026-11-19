@@ -74,11 +74,7 @@ struct DeviceRow: View {
         // The rounded hover "pill" is a separate background, inset from the popover edge
         // by only `pillInset` — so it extends a little outside the content and hugs it,
         // like the system menu, without affecting where the content sits.
-        .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(active ? Color(nsColor: .unemphasizedSelectedContentBackgroundColor) : Color.clear)
-                .padding(.horizontal, MenuLayout.pillInset)
-        )
+        .menuRowHighlight(active)
         .onHover { hovering = $0 }
     }
 
@@ -127,9 +123,9 @@ struct DeviceRow: View {
         .frame(width: chipSize, height: chipSize)
     }
 
-    /// Blocked → always-visible hand.tap (click to allow). When the timed-pass setting
+    /// Blocked → always-visible stop hand (click to allow). When the timed-pass setting
     /// is enabled and hovered, also shows a ⏸ 1h button to grant a 1-hour allowance; while
-    /// the allowance is active, shows the remaining time. Allowed → dimmed hand.tap on hover.
+    /// the allowance is active, shows the remaining time. Allowed → dimmed stop hand on hover.
     @ViewBuilder
     private func blockToggle(showActions: Bool) -> some View {
         if settings.manualOnlyForAll {
@@ -172,7 +168,7 @@ struct DeviceRow: View {
                     state.setBlocked(false, device: device)
                 } label: {
                     let iconColor = device.allowanceRemaining != nil ? Color.secondary : Color.accentColor
-                    Image(systemName: "hand.tap")
+                    AutoConnectBlockIcon()
                         .foregroundStyle(iconColor)
                         .frame(height: 26)
                 }
@@ -187,7 +183,7 @@ struct DeviceRow: View {
             Button {
                 state.setBlocked(true, device: device)
             } label: {
-                Image(systemName: "hand.tap")
+                AutoConnectBlockIcon()
                     .foregroundStyle(Color.secondary)
                     .frame(height: 26)
             }

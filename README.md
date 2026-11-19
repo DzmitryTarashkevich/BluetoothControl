@@ -28,11 +28,11 @@
 
 ## Using Bluetooth Control
 
-Click <img src="docs/images/settings-control.png" width="20" height="20" alt="the settings gear"> at the bottom right of the menu to open **Settings**. Turn on **General → Launch at login** to start the app when you log in.
+Click **Settings** at the bottom right of the menu, then choose **App Settings** or **Bluetooth System Settings**. Turn on **General → Launch at login** to start the app when you log in.
 
 ### Auto-connect and temporary exceptions
 
-Hover over a device and click <img src="docs/images/auto-connect-control.png" width="20" height="20" alt="the hand icon"> to block its auto-connect. Click the device name to connect or disconnect it yourself, or use its assigned shortcut. Use the same hand icon in the header to block auto-connect for all devices. Turning it off restores your individual rules.
+Hover over a device and click <img src="docs/images/auto-connect-control.png" width="20" height="20" alt="the stop-hand icon"> to block its auto-connect. Click the device name to connect or disconnect it yourself, or use its assigned shortcut. Use the same stop-hand icon in the header to block auto-connect for all devices. Turning it off restores your individual rules.
 
 Turn on **General → Notify when auto-connect is blocked** to get a notification with **Connect once** and **Allow for 1 hour**. For a one-hour exception directly in the menu, turn on **General → Enable 1-hour auto-connect option**, then hover over the blocked device and click <img src="docs/images/temporary-allowance-control.png" width="20" height="20" alt="the pause icon">. Click it again to end the allowance early.
 

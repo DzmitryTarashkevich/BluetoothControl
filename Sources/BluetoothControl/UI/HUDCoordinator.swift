@@ -26,7 +26,7 @@ final class HUDCoordinator {
     func showWakePaused() {
         guard settings.showHotkeyHUD else { return }
         let key = "__wake_paused__"
-        manager.begin(key: key, symbolName: "hand.tap", deviceName: "Automatic connections after wake are paused.", intent: .wakePaused)
+        manager.begin(key: key, symbolName: "hand.raised.fill", deviceName: "Automatic connections after wake are paused.", intent: .wakePaused)
         manager.complete(key: key, success: true)
     }
 

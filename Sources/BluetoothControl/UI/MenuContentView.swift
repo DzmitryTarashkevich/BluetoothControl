@@ -6,6 +6,7 @@ struct MenuContentView: View {
     @ObservedObject private var settings: Settings
     let quit: () -> Void
     @State private var quitHovering = false
+    @State private var settingsMenuOpen = false
     // The keyboard-highlighted device (drives the pill + ↑/↓/Return). This is a plain @State
     // we fully control — NOT @FocusState — because @FocusState in a reused NSHostingView keeps
     // syncing to AppKit's first responder and the highlight wouldn't clear on a later open.
@@ -38,6 +39,9 @@ struct MenuContentView: View {
                     .font(.caption).foregroundStyle(.secondary)
                     .menuRowInset().padding(.vertical, 6)
             }
+            if settingsMenuOpen {
+                settingsCommands
+            }
             footer
         }
         .frame(width: MenuLayout.panelWidth)
@@ -66,9 +70,22 @@ struct MenuContentView: View {
         .onChange(of: state.clearHighlightRequest) {
             highlightedDevice = nil
             keyboardFocus = nil
+            settingsMenuOpen = false
         }
         // Keep the real keyboard focus in sync with our highlight so key presses land.
         .onChange(of: highlightedDevice) { keyboardFocus = highlightedDevice }
+    }
+
+    private var settingsCommands: some View {
+        VStack(spacing: 1) {
+            SettingsMenuRow(title: "App Settings…", shortcut: settings.showShortcutsInMenu ? "⌘," : nil,
+                            action: state.openSettings)
+            SettingsMenuRow(title: "Bluetooth System Settings…", shortcut: settings.showShortcutsInMenu ? "⌥⌘," : nil,
+                            action: state.openBluetoothSettings)
+            Divider().padding(.horizontal, MenuLayout.contentInset)
+        }
+        .padding(.top, 4)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     /// Move the highlight up/down the device list, clamping at the ends. Starts from the
@@ -102,8 +119,7 @@ struct MenuContentView: View {
             Text("Bluetooth Control").font(.headline).lineLimit(1)
             Spacer(minLength: 2)
             Button { state.toggleBlockAll() } label: {
-                Image(systemName: "hand.tap")
-                    .font(.title3)
+                AutoConnectBlockIcon()
                     .foregroundStyle(blockAllColor)
             }
             .buttonStyle(.borderless)
@@ -219,56 +235,47 @@ struct MenuContentView: View {
 
             Spacer()
 
-            // System Bluetooth settings — custom monochrome template icon (user-supplied
-            // asset). Falls back to an SF Symbol until the asset is bundled.
-            Button { state.openBluetoothSettings() } label: {
-                btSettingsIcon
+            Button { settingsMenuOpen.toggle() } label: {
+                HStack(spacing: 5) {
+                    Label("Settings", systemImage: "gearshape")
+                    Image(systemName: settingsMenuOpen ? "chevron.up" : "chevron.down")
+                        .font(.caption2.weight(.semibold))
+                        .accessibilityHidden(true)
+                }
+                .foregroundStyle(.secondary)
             }
             .buttonStyle(.borderless)
-            .help("Open Bluetooth system settings")
-            .accessibilityLabel("Open Bluetooth system settings")
-            .padding(.trailing, 10)
-
-            // App (our) settings — the standard gear. ⌘, (the macOS-standard Preferences key)
-            // is handled in DropdownPanel; shown here only as the hover tooltip.
-            Button { state.openSettings() } label: {
-                Image(systemName: "gearshape").foregroundStyle(.secondary)
-            }
-            .buttonStyle(.borderless)
-            .help("Open Bluetooth Control settings (⌘,)")
-            .accessibilityLabel("Bluetooth Control settings")
+            .accessibilityValue(settingsMenuOpen ? "Expanded" : "Collapsed")
+            .help(settingsMenuOpen ? "Hide settings commands" : "Show settings commands")
         }
         .menuRowInset()
         .frame(height: MenuLayout.footerHeight)
     }
 
-    /// System-Bluetooth-settings glyph: a user-supplied monochrome template PNG, tinted
-    /// like the gear beside it. Falls back to an SF Symbol if the asset is absent.
-    @ViewBuilder
-    private var btSettingsIcon: some View {
-        if let nsImage = Self.btSettingsImage {
-            Image(nsImage: nsImage)
-                .resizable()
-                .scaledToFit()
-                .frame(width: 18, height: 18)
-                .foregroundStyle(.secondary)
-        } else {
-            Image(systemName: "gearshape.2").foregroundStyle(.secondary)
-        }
-    }
+}
 
-    /// Loaded once: the system-Bluetooth-settings glyph as a multi-resolution template
-    /// image (1x/2x/3x reps for crisp Retina rendering), marked as a template so SwiftUI
-    /// tints it like the gear beside it.
-    private static let btSettingsImage: NSImage? = {
-        let reps: [NSImageRep] = ["btSettingsTemplate", "btSettingsTemplate@2x", "btSettingsTemplate@3x"]
-            .compactMap { Bundle.main.url(forResource: $0, withExtension: "png") }
-            .compactMap { NSImage(contentsOf: $0)?.representations.first }
-        guard !reps.isEmpty else { return nil }
-        let image = NSImage()
-        reps.forEach { image.addRepresentation($0) }
-        image.size = NSSize(width: 18, height: 18)   // logical pt size; reps drive Retina
-        image.isTemplate = true
-        return image
-    }()
+/// Settings commands share the device rows' alignment and hover treatment.
+private struct SettingsMenuRow: View {
+    let title: String
+    let shortcut: String?
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(alignment: .firstTextBaseline, spacing: 16) {
+                Text(title)
+                Spacer(minLength: 0)
+                if let shortcut {
+                    Text(shortcut).foregroundStyle(.secondary)
+                }
+            }
+            .menuRowInset()
+            .frame(minHeight: 32)
+            .menuRowHighlight(hovering)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+    }
 }

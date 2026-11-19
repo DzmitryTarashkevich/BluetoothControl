@@ -213,7 +213,7 @@ struct SleepWakeTab: View {
                       }
                     }
                 }
-                SettingsRow(title: "Allow blocked devices to connect after wake", symbol: "hand.tap",
+                SettingsRow(title: "Allow blocked devices to connect after wake", symbol: "hand.raised.fill", blockIcon: true,
                             help: "Applies to both wake connection options, including when auto-connect is blocked for all devices. The exception applies only to the wake connection.") {
                     Toggle("Allow blocked devices to connect after wake", isOn: $settings.allowManualOnlyAfterWake).labelsHidden()
                 }
@@ -272,8 +272,7 @@ private struct AppIconView: View {
                 .aspectRatio(contentMode: .fit)
         } else {
             // Fallback to the app's symbol if the bundle icon is somehow unavailable.
-            Image(systemName: "hand.tap.fill")
-                .font(.system(size: 40))
+            AutoConnectBlockIcon(size: 40)
                 .foregroundStyle(.tint)
         }
     }
@@ -306,7 +305,7 @@ struct ShortcutsTab: View {
                                 validate: validator(for: .toggleConnectMRU),
                                 failed: state.hotkeyFailures.contains(.toggleConnectMRU))
                 }
-                SettingsRow(title: "Toggle auto-connect blocking for all devices", symbol: "hand.tap",
+                SettingsRow(title: "Toggle auto-connect blocking for all devices", symbol: "hand.raised.fill", blockIcon: true,
                             help: "Turn auto-connect blocking on or off for all devices. Individual settings are preserved.") {
                     HotKeyField(combo: $settings.hotkeyToggleBlockAll,
                                 validate: validator(for: .toggleBlockAll),
@@ -497,14 +496,21 @@ struct HotKeyField: View {
 struct SettingsRow<Trailing: View>: View {
     let title: String
     let symbol: String
+    var blockIcon: Bool = false
     var help: String? = nil
     @ViewBuilder let trailing: () -> Trailing
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: symbol)
-                .foregroundStyle(.secondary)
-                .frame(width: SettingsLayout.iconWidth)
+            Group {
+                if blockIcon {
+                    AutoConnectBlockIcon(size: 16)
+                } else {
+                    Image(systemName: symbol)
+                }
+            }
+            .foregroundStyle(.secondary)
+            .frame(width: SettingsLayout.iconWidth)
             Text(title)
             if let help { SettingsInfoButton(title: "About \(title)", text: help) }
             Spacer(minLength: 12)

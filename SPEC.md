@@ -34,7 +34,7 @@ notifications. Every sweep leaves permitted sessions alone.
 
 ## Features
 
-- Per-device **auto-connect blocking** toggle (a `hand.tap` icon; persisted across launches).
+- Per-device **auto-connect blocking** toggle (an open hand inside an octagonal stop sign; persisted across launches).
 - Auto-disconnect of a device with auto-connect blocked the moment it auto-connects.
 - Click the row's name, device glyph or shortcut badge to connect/disconnect (not its auto-connect blocking
   or pause controls); a spinner replaces its device glyph while busy.
@@ -43,7 +43,7 @@ notifications. Every sweep leaves permitted sessions alone.
   Hovering over an unobscured shortcut or battery indicator shows its own explanation.
   Connected devices use the system accent color; row highlighting uses a system selection color.
   Connected devices sort first, then most-recently-used, then name.
-- The header `hand.tap` switches a persistent **auto-connect blocking for all devices** mode, including newly paired devices. It does not modify individual settings; those return when the mode is turned off. Active connections stay connected. Enabling the mode clears existing one-hour allowances. Individual blocking controls are hidden while it is on; explicit timed exceptions remain visible and cancellable.
+- The header stop-hand icon switches a persistent **auto-connect blocking for all devices** mode, including newly paired devices. It does not modify individual settings; those return when the mode is turned off. Active connections stay connected. Enabling the mode clears existing one-hour allowances. Individual blocking controls are hidden while it is on; explicit timed exceptions remain visible and cancellable.
 - **"Allow for 1 hour"** from the block notification — a temporary, self-expiring allowance;
   enable the optional per-device pause control in Settings (off by default) to grant the
   same allowance from a row. The pause glyph stays visible beside the countdown; click it
@@ -121,8 +121,11 @@ notifications. Every sweep leaves permitted sessions alone.
 
 On first launch macOS asks for Bluetooth permission — **allow it** (otherwise the device list
 is empty; the panel then shows an **Open Privacy Settings** button and the tray icon gets a
-`!` badge). Both left- and right-click open the same panel. Its footer contains Quit,
-system Bluetooth settings (Bluetooth + gear glyph), and app Settings (gear). Notifications
+`!` badge). Both left- and right-click open the same panel. Its footer contains Quit and
+Settings. Clicking Settings reveals App Settings (⌘,) and Bluetooth System Settings (⌥⌘,)
+above the footer in the same panel. Clicking Settings again collapses the commands, and
+the panel starts collapsed each time it opens. The settings commands use the same row
+highlight as the device list. The shortcuts work while the panel is open. Notifications
 and launch-at-login are configured inside Settings, not separate footer toggles. If macOS
 needs approval for the login item, Settings says so and links to Login Items. Before registration, an unavailable login-item status does not display an error or disable
 the switch. An unsuccessful attempt to change registration reports the actual error.
