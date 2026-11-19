@@ -19,26 +19,6 @@ final class AppState: ObservableObject {
     }
     let canTogglePower: Bool
     @Published private(set) var trayState: TrayState = .idle
-    /// Temporary settings preview; never changes Bluetooth or persists across launches.
-    @Published var trayPreviewEnabled = false {
-        didSet { updateTrayPreview() }
-    }
-    @Published private(set) var trayPreviewState: TrayState = .idle
-    private var trayPreviewTask: Task<Void, Never>?
-
-    private func updateTrayPreview() {
-        trayPreviewTask?.cancel()
-        trayPreviewTask = nil
-        guard trayPreviewEnabled else { return }
-        trayPreviewState = .idle
-        trayPreviewTask = Task { [weak self] in
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(1))
-                guard !Task.isCancelled, let self else { return }
-                self.trayPreviewState = self.trayPreviewState.nextPreview
-            }
-        }
-    }
     @Published private(set) var loginItemStatus: LoginItem.Status
     @Published private(set) var loginItemError: String?
     /// Hotkey actions the system refused to register (mirrored from HotKeyCenter).
@@ -446,10 +426,6 @@ final class AppState: ObservableObject {
         \(deviceLines.joined(separator: "\n"))
         """
         Diagnostics.export(state: state)
-    }
-
-    func revealLogs() {
-        Diagnostics.revealLogs()
     }
 
     // MARK: - Hotkey actions

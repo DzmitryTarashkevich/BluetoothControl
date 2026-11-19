@@ -9,11 +9,6 @@ enum TrayState: CaseIterable {
     case connected         // at least one device connected
     case idle              // on, nothing connected
 
-    var nextPreview: TrayState {
-        let states = Self.allCases
-        return states[(states.firstIndex(of: self)! + 1) % states.count]
-    }
-
     func accessibilityDescription(connectedCount: Int) -> String {
         let count = countSuffix(connectedCount)
         switch self {
@@ -43,6 +38,14 @@ enum TrayState: CaseIterable {
     private func countSuffix(_ count: Int) -> String {
         guard count > 0 else { return "" }
         return " — \(count) device\(count == 1 ? "" : "s") connected"
+    }
+}
+
+enum TraySettingsPreview {
+    static let states: [TrayState] = [.connected, .lowBattery, .blockedRecently]
+    static func next(after state: TrayState) -> TrayState {
+        guard let index = states.firstIndex(of: state) else { return states[0] }
+        return states[(index + 1) % states.count]
     }
 }
 

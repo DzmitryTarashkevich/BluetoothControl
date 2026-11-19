@@ -27,17 +27,6 @@ enum Diagnostics {
         }
     }
 
-    static func revealLogs() {
-        EventLog.flush()
-        let fm = FileManager.default
-        if fm.fileExists(atPath: EventLog.url.path) {
-            NSWorkspace.shared.activateFileViewerSelecting([EventLog.url])
-        } else {
-            try? fm.createDirectory(at: EventLog.directory, withIntermediateDirectories: true)
-            NSWorkspace.shared.open(EventLog.directory)
-        }
-    }
-
     nonisolated private static func buildReport(state: String) -> String {
         let info = Bundle.main.infoDictionary
         let version = "\(info?["CFBundleShortVersionString"] as? String ?? "?") (\(info?["CFBundleVersion"] as? String ?? "?"))"

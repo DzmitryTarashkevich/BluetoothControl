@@ -4,6 +4,13 @@ import Testing
 
 @MainActor
 struct TrayIconTests {
+    @Test func settingsPreviewCyclesOnlyThroughUsefulExamples() {
+        #expect(TraySettingsPreview.states == [.connected, .lowBattery, .blockedRecently])
+        #expect(TraySettingsPreview.next(after: .connected) == .lowBattery)
+        #expect(TraySettingsPreview.next(after: .lowBattery) == .blockedRecently)
+        #expect(TraySettingsPreview.next(after: .blockedRecently) == .connected)
+    }
+
     @Test func exclamationIndicatorHasReadableStrokeWidth() throws {
         let mark = try #require(TrayIcon.indicatorArtwork(.symbol("exclamationmark")))
         #expect(mark.size.width >= 2)
@@ -13,17 +20,6 @@ struct TrayIconTests {
         #expect(TrayIcon.alignedOrigin(13.48, scale: 2) == 13.5)
         #expect(TrayIcon.alignedOrigin(13.48, scale: 1) == 13)
     }
-    @Test func previewCycleVisitsEveryStateAndWraps() {
-        var state = TrayState.idle
-        var visited: [TrayState] = []
-        for _ in TrayState.allCases {
-            visited.append(state)
-            state = state.nextPreview
-        }
-        #expect(state == .idle)
-        #expect(Set(visited) == Set(TrayState.allCases))
-    }
-
     @Test func visibleIndicatorArtworkHasConsistentHeight() throws {
         var visibleHeights: [Int] = []
         for indicator in [TrayIndicator.count(2), .symbol("battery.25percent"), .symbol("nosign"), .symbol("exclamationmark")] {

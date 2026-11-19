@@ -74,7 +74,7 @@ session. An unconfirmed reading leaves the session in place for the next check.
   within the visible work area. The menu header starts with the app name; Settings shows the blue app icon with two rings,
   while the simpler menu-bar symbol uses the Bluetooth-and-hand design without rings.
   Settings → Shortcuts → Show shortcut labels in menu hides or shows shortcut labels in the menu (including ⌘Q) without disabling shortcuts; labels are shown by default.
-  Explanations for non-obvious settings open from adjacent info buttons. General → Troubleshooting contains the menu-bar icon preview and diagnostics.
+  Explanations for non-obvious settings open from adjacent info buttons. General → Troubleshooting contains diagnostics export and explains its contents.
   The per-device shortcut list shows assigned devices only; Add excludes those already
   assigned. Bindings survive unpairing and identify devices by Bluetooth address, with a
   cached name/address fallback for display.
@@ -106,12 +106,14 @@ session. An unconfirmed reading leaves the session in place for the next check.
   A horizontal low-battery symbol replaces the number while a connected device is low;
   a blocked auto-connect symbol takes precedence for 8 seconds. Bluetooth off
   dims the icon; missing permission dims it and shows `!`. The tooltip retains the connection
-  count during warnings. With the setting off, only the plain icon is shown. Settings can
-  temporarily cycle through all icon states in the actual menu bar; closing Settings or
-  turning preview off restores the real status. Preview does not change Bluetooth connections.
+  count during warnings. With the setting off, only the plain icon is shown. The icon beside
+  this setting mirrors the actual menu-bar icon. While enabled, hovering over the row cycles
+  through connected, low-battery and blocked examples every two seconds; leaving the row restores
+  the current status. Reduce Motion keeps the actual status visible. The preview never changes
+  the actual menu-bar icon.
 - **Diagnostics:** an always-on event log at `~/Library/Logs/Bluetooth Control/events-v2.log`
   (rotated at 2 MB) plus unified-log categories `core`/`connect`/`policy`/`battery`.
-  Settings → Troubleshooting has Show in Finder and Export Diagnostics…, which saves state,
+  Settings → General → Troubleshooting has Export Diagnostics…, which saves state,
   the event log and this run's unified-log entries to one text file. Routine logs and exports
   use anonymous per-run device references instead of device names and Bluetooth addresses.
   New log files are owner-readable only. Older `events.log` / `events.1.log` files are left

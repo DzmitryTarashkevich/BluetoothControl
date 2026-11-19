@@ -71,8 +71,4 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 
     func windowDidResize(_ notification: Notification) { scheduleFitToScreen() }
     func windowDidChangeScreen(_ notification: Notification) { scheduleFitToScreen() }
-
-    func windowWillClose(_ notification: Notification) {
-        appState.trayPreviewEnabled = false
-    }
 }

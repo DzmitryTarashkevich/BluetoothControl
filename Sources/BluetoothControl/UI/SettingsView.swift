@@ -83,7 +83,7 @@ struct GeneralTab: View {
                     Toggle("Notify when auto-connect is blocked", isOn: $settings.notifyWhenBlocked).labelsHidden()
                 }
                 SettingsRow(title: "Show Bluetooth status in menu bar", symbol: "menubar.rectangle",
-                            help: "Updates the icon to show connected devices, low battery, blocked auto-connections, and Bluetooth availability.") {
+                            trayPreview: (settings.dynamicTrayIcon, state.trayState, state.devices.filter(\.isConnected).count), help: "Updates the icon to show connected devices, low battery, blocked auto-connections, and Bluetooth availability.") {
                     Toggle("Show Bluetooth status in menu bar", isOn: $settings.dynamicTrayIcon).labelsHidden()
                 }
                 SettingsRow(title: "Show action pop-ups", symbol: "rectangle.center.inset.filled",
@@ -119,17 +119,9 @@ struct GeneralTab: View {
             }
 
             Section("Troubleshooting") {
-                SettingsRow(title: "Preview all menu bar icons", symbol: "eye") {
-                    Toggle("Preview all menu bar icons", isOn: $state.trayPreviewEnabled).labelsHidden()
-                }
-                if state.trayPreviewEnabled {
-                    Text("Icons cycle every second. Closing Settings restores the real status.")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                SettingsRow(title: "Event log", symbol: "doc.text.magnifyingglass") {
-                    Button("Show in Finder") { state.revealLogs() }
-                    Button("Export Diagnostics…") { state.exportDiagnostics() }
-                }
+                Text("Save a report with app and system information, device status, and event logs to share when asking for help.")
+                    .font(.caption).foregroundStyle(.secondary)
+                Button("Export Diagnostics…") { state.exportDiagnostics() }
             }
         }
         .formStyle(.grouped)
@@ -462,7 +454,7 @@ struct HotKeyField: View {
             HotKeyRecorderView(combo: $combo, validate: validate)
                 .frame(width: SettingsLayout.recorderWidth)
             // Reserve the slot even when empty so the recorder edge never shifts.
-            Group {
+            ZStack {
                 if combo != nil {
                     Button {
                         combo = nil
@@ -488,25 +480,48 @@ struct SettingsRow<Trailing: View>: View {
     let title: String
     let symbol: String
     var blockIcon: Bool = false
+    var trayPreview: (enabled: Bool, state: TrayState, count: Int)? = nil
     var help: String? = nil
     @ViewBuilder let trailing: () -> Trailing
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hovering = false
+    @State private var previewState: TrayState = .connected
 
     var body: some View {
         HStack(spacing: 8) {
             Group {
-                if blockIcon {
+                if let trayPreview,
+                   let image = TrayIcon.image(
+                    for: hovering && trayPreview.enabled && !reduceMotion ? previewState : trayPreview.state,
+                    connectedCount: hovering && trayPreview.enabled && !reduceMotion ? 2 : trayPreview.count,
+                    dynamic: trayPreview.enabled) {
+                    Image(nsImage: image)
+                        .offset(x: (SettingsLayout.iconWidth - (TrayIcon.image(for: .idle, connectedCount: 0, dynamic: false)?.size.width ?? SettingsLayout.iconWidth)) / 2)
+                        .accessibilityHidden(true)
+                } else if blockIcon {
                     AutoConnectBlockIcon(size: 16)
                 } else {
                     Image(systemName: symbol)
                 }
             }
             .foregroundStyle(.secondary)
-            .frame(width: SettingsLayout.iconWidth)
+            .frame(width: SettingsLayout.iconWidth, alignment: trayPreview == nil ? .center : .leading)
             Text(title)
             if let help { SettingsInfoButton(title: "About \(title)", text: help) }
             Spacer(minLength: 12)
             trailing()
         }
         .frame(minHeight: SettingsLayout.rowHeight)
+        .contentShape(Rectangle())
+        .onHover { hovering = $0 }
+        .task(id: hovering && trayPreview?.enabled == true && !reduceMotion) {
+            previewState = .connected
+            guard hovering, trayPreview?.enabled == true, !reduceMotion else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(2))
+                guard !Task.isCancelled else { return }
+                previewState = TraySettingsPreview.next(after: previewState)
+            }
+        }
     }
 }

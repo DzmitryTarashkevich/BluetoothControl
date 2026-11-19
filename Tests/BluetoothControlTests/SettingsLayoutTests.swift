@@ -5,6 +5,13 @@ import Testing
 
 @MainActor
 struct SettingsLayoutTests {
+    @Test func emptyAndAssignedShortcutFieldsHaveEqualWidth() {
+        let empty = NSHostingView(rootView: HotKeyField(combo: .constant(nil)))
+        let assigned = NSHostingView(rootView: HotKeyField(combo: .constant(
+            KeyCombo(keyCode: 40, modifiers: NSEvent.ModifierFlags.command.rawValue))))
+        #expect(abs(empty.fittingSize.width - assigned.fittingSize.width) < 0.5)
+    }
+
     @Test func largeWindowFitsSmallVisibleArea() {
         let rect = SettingsWindowLayout.fittedFrame(
             NSRect(x: 100, y: 100, width: 500, height: 700),

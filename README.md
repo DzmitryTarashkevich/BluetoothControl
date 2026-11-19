@@ -58,7 +58,7 @@ These settings are off by default and work while the app is running. The two wak
 
 ### Menu bar status
 
-The number on the icon shows your connected devices. A warning appears for low battery or when the app blocks an auto-connect attempt. For a plain icon, switch off **General → Show Bluetooth status in menu bar**.
+The number on the icon shows your connected devices. A warning appears for low battery or when the app blocks an auto-connect attempt. In **General**, hover over **Show Bluetooth status in menu bar** to see examples; move the pointer away to return to the current status. Switch it off for a plain icon.
 
 **General → Show action pop-ups** gives you on-screen feedback when a shortcut or a wake connection runs.
 

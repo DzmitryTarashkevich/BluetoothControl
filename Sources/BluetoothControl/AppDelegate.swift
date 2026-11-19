@@ -363,18 +363,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem = item
         appState.$trayState
             .combineLatest(appState.$devices.map { $0.filter(\.isConnected).count },
-                           settings.$dynamicTrayIcon,
-                           appState.$trayPreviewEnabled.combineLatest(appState.$trayPreviewState))
+                           settings.$dynamicTrayIcon)
             .removeDuplicates { previous, next in
-                previous.0 == next.0 && previous.1 == next.1 && previous.2 == next.2 &&
-                previous.3.0 == next.3.0 && previous.3.1 == next.3.1
+                previous.0 == next.0 && previous.1 == next.1 && previous.2 == next.2
             }
-            .sink { [weak self] state, connectedCount, dynamic, preview in
-                let isPreview = preview.0
-                self?.updateTrayIcon(isPreview ? preview.1 : state,
-                                     connectedCount: isPreview ? 2 : connectedCount,
-                                     dynamic: isPreview || dynamic,
-                                     preview: isPreview)
+            .sink { [weak self] state, connectedCount, dynamic in
+                self?.updateTrayIcon(state, connectedCount: connectedCount, dynamic: dynamic)
             }
             .store(in: &cancellables)
     }
@@ -444,14 +438,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Menu-bar icon for the current state (see `TrayIcon`); template-rendered so it
     /// adapts to light/dark menu bars.
-    private func updateTrayIcon(_ state: TrayState, connectedCount: Int, dynamic: Bool,
-                                preview: Bool = false) {
+    private func updateTrayIcon(_ state: TrayState, connectedCount: Int, dynamic: Bool) {
         guard let button = statusItem?.button else { return }
         button.image = TrayIcon.image(for: state, connectedCount: connectedCount, dynamic: dynamic)
-        button.toolTip = (preview ? "Preview — " : "") + (dynamic ? state.toolTip(connectedCount: connectedCount) : "Bluetooth Control")
-        button.setAccessibilityLabel((preview ? "Preview — " : "") + (dynamic
+        button.toolTip = dynamic ? state.toolTip(connectedCount: connectedCount) : "Bluetooth Control"
+        button.setAccessibilityLabel(dynamic
             ? state.accessibilityDescription(connectedCount: connectedCount)
-            : "Bluetooth Control"))
+            : "Bluetooth Control")
         if dynamic { log.info("Tray state \(String(describing: state), privacy: .public)") }
     }
 
