@@ -1,15 +1,17 @@
 <div align="center">
-  <h1><img src="Resources/AppIconArtwork.png" width="56" align="middle" alt="App icon"> Bluetooth Control</h1>
-  <p>A lightweight Bluetooth menu for macOS. Manage auto-connect, use keyboard shortcuts, and control Bluetooth during sleep and wake.</p>
+  <h1><sup><img src="Resources/AppIconArtwork.png" width="72" align="middle" alt="App icon"></sup> Bluetooth Control</h1>
+  <p>A lightweight Bluetooth menu for macOS with advanced controls for auto-connect, keyboard shortcuts, and sleep and wake.</p>
   <p><a href="https://github.com/DzmitryTarashkevich/BluetoothControl/releases/tag/v1.0-rc.1"><img src="docs/images/view-releases.png" width="172" alt="View latest release"></a></p>
+  <p>
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/images/bluetooth-menu.png">
+      <img src="docs/images/bluetooth-menu-light.png" width="410" alt="Bluetooth Control opens below its menu bar icon. The Headphones row shows a shortcut and the hand icon for blocked auto-connect.">
+    </picture>
+  </p>
   <p>
     <a href="#install"><img src="https://img.shields.io/badge/macOS-14%2B-3d6a97" alt="Requires macOS 14 or later"></a>
     <a href="COPYRIGHT"><img src="https://img.shields.io/badge/license-GPLv3%2B-555555" alt="GNU GPL version 3 or later"></a>
   </p>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/bluetooth-menu.png">
-    <img src="docs/images/bluetooth-menu-light.png" width="410" alt="Bluetooth Control opens below its menu bar icon. The Headphones row shows a shortcut and the hand icon for blocked auto-connect.">
-  </picture>
 </div>
 
 ## What you can do
