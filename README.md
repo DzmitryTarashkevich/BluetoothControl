@@ -3,7 +3,7 @@
   <h1>Bluetooth Control</h1>
   <p><strong>Control your Bluetooth devices.</strong></p>
   <p>An expanded Bluetooth menu for macOS. Manage auto-connect, connect with keyboard shortcuts, and set rules for sleep and wake.</p>
-  <p><a href="https://github.com/DzmitryTarashkevich/BluetoothControl/releases"><img src="docs/images/view-releases.png" width="138" alt="View releases on GitHub"></a></p>
+  <p><a href="https://github.com/DzmitryTarashkevich/BluetoothControl/releases/tag/v1.0-rc.1"><img src="docs/images/view-releases.png" width="202" alt="View the latest release, v1.0-rc.1"></a></p>
   <p>
     <a href="#install"><img src="https://img.shields.io/badge/macOS-14%2B-3d6a97" alt="Requires macOS 14 or later"></a>
     <a href="COPYRIGHT"><img src="https://img.shields.io/badge/license-GPLv3%2B-555555" alt="GNU GPL version 3 or later"></a>
@@ -20,7 +20,7 @@
 
 ## Install
 
-1. Download the ZIP from [GitHub Releases](https://github.com/DzmitryTarashkevich/BluetoothControl/releases), unzip it, and move **Bluetooth Control.app** to **Applications**.
+1. Download the ZIP from the [latest release](https://github.com/DzmitryTarashkevich/BluetoothControl/releases/tag/v1.0-rc.1), unzip it, and move **Bluetooth Control.app** to **Applications**.
 2. Open the app and allow Bluetooth access.
 
 ## Using Bluetooth Control
@@ -61,10 +61,12 @@ The number on the icon shows your connected devices. A warning appears for low b
 
 ## Updates and help
 
-- **Check for updates** in **Settings → General → Updates**. Release builds check automatically by default. Automatic installation is off by default, and you can turn it on in the same settings.
+- **Check for updates** in **Settings → General → Updates**. Builds with an update feed check automatically by default. Automatic installation is off by default, and you can turn it on in the same settings.
 - **Still stuck?** [Open an issue](https://github.com/DzmitryTarashkevich/BluetoothControl/issues) with your macOS version and what happened. You can export diagnostics from **Settings → General → Troubleshooting**.
 
 ## Development
+
+[![Release candidate archive verified](https://img.shields.io/badge/RC%20archive-verified-3d6a97)](https://github.com/DzmitryTarashkevich/BluetoothControl/releases/tag/v1.0-rc.1)
 
 With the macOS Command Line Tools installed, run `NO_INSTALL=1 sh build.sh` to build a local app bundle. See the [build and release guide](docs/BUILD.md) for signing, tests, and packaging, and the [product specification](SPEC.md) for detailed behavior.
 
