@@ -19,11 +19,6 @@ final class Settings: ObservableObject {
         didSet { defaults.set(showHotkeyHUD, forKey: hudKey) }
     }
 
-    /// Show the "allow auto-connect for 1 hour" button on blocked devices. Off by default.
-    @Published var allowTimedPass: Bool {
-        didSet { defaults.set(allowTimedPass, forKey: allowTimedPassKey) }
-    }
-
     /// Vary the menu-bar icon with Bluetooth state (off, connected, low battery, …). On by default.
     @Published var dynamicTrayIcon: Bool {
         didSet { defaults.set(dynamicTrayIcon, forKey: dynamicTrayIconKey) }
@@ -112,12 +107,11 @@ final class Settings: ObservableObject {
     private let defaults: UserDefaults
     private let notifyKey = "notifyWhenBlocked"
     private let hudKey = "showHotkeyHUD"
-    private let allowTimedPassKey = "allowTimedPass"
     private let dynamicTrayIconKey = "dynamicTrayIcon"
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        defaults.register(defaults: [notifyKey: true, hudKey: true, "allowTimedPass": false,
+        defaults.register(defaults: [notifyKey: true, hudKey: true,
                                      dynamicTrayIconKey: true, "showShortcutsInMenu": true])
         self.restoreConnectionsAfterWake = defaults.bool(forKey: "restoreConnectionsAfterWake")
         self.alwaysConnectAfterWake = defaults.bool(forKey: "alwaysConnectAfterWake")
@@ -128,7 +122,6 @@ final class Settings: ObservableObject {
         self.notifyWhenBlocked = defaults.bool(forKey: notifyKey)
         self.showShortcutsInMenu = defaults.bool(forKey: "showShortcutsInMenu")
         self.showHotkeyHUD = defaults.bool(forKey: hudKey)
-        self.allowTimedPass = defaults.bool(forKey: "allowTimedPass")
         self.dynamicTrayIcon = defaults.bool(forKey: dynamicTrayIconKey)
         self.hotkeyToggleMRU      = loadCombo(prefix: "hotkey.toggleMRU", defaults: defaults)
         self.hotkeyToggleBlockAll = loadCombo(prefix: "hotkey.toggleBlockAll", defaults: defaults)

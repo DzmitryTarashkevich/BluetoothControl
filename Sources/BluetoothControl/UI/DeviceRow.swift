@@ -5,7 +5,7 @@ import SwiftUI
 /// system accent color (white glyph) when connected, and a neutral light-grey (dimmed glyph)
 /// otherwise. While a connect/disconnect is in flight the glyph becomes a small spinner.
 ///
-/// Persistent manual-only and allowance indicators take space only when active.
+/// A blocked device reserves space for its auto-connect indicator.
 /// Hover or keyboard focus reveals actions in an overlay without moving row content.
 struct DeviceRow: View {
     let device: BTDevice
@@ -55,16 +55,16 @@ struct DeviceRow: View {
             .accessibilityHint(device.isConnected ? "Disconnects the device" : "Connects the device")
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { state.toggle(device) }
-            if (device.isBlocked && !settings.manualOnlyForAll) || device.allowanceRemaining != nil {
-                blockToggle(showActions: false)
+            if device.isBlocked && !settings.manualOnlyForAll {
+                blockToggle
                     .opacity(active ? 0 : 1)
                     .allowsHitTesting(!active)
                     .accessibilityHidden(active)
             }
         }
         .overlay(alignment: .trailing) {
-            if active {
-                blockToggle(showActions: true)
+            if active && !settings.manualOnlyForAll {
+                blockToggle
             }
         }
         // Row content sits on the shared content line, so the device chip lines up with
@@ -81,9 +81,6 @@ struct DeviceRow: View {
     private var accessibilityStatus: String {
         var parts = [device.isBusy ? "Working" : (device.isConnected ? "Connected" : "Not connected")]
         if device.isBlocked && !settings.manualOnlyForAll { parts.append("auto-connect blocked") }
-        if let remaining = device.allowanceRemaining {
-            parts.append("auto-connect allowed for \(Self.shortDuration(remaining))")
-        }
         if device.isConnected, let battery = device.battery { parts.append("battery \(battery.summary)") }
         return parts.joined(separator: ", ")
     }
@@ -123,86 +120,17 @@ struct DeviceRow: View {
         .frame(width: chipSize, height: chipSize)
     }
 
-    /// Blocked → always-visible stop hand (click to allow). When the timed-pass setting
-    /// is enabled and hovered, also shows a ⏸ 1h button to grant a 1-hour allowance; while
-    /// the allowance is active, shows the remaining time. Allowed → dimmed stop hand on hover.
-    @ViewBuilder
-    private func blockToggle(showActions: Bool) -> some View {
-        if settings.manualOnlyForAll {
-            if let remaining = device.allowanceRemaining {
-                Button { state.clearTimedPass(device: device) } label: {
-                    pauseLabel(Self.shortDuration(remaining)).foregroundStyle(Color.secondary)
-                }.buttonStyle(.borderless)
-                    .help("End temporary auto-connect allowance")
-                    .accessibilityLabel("Cancel temporary auto-connect for \(device.name)")
-            } else if settings.allowTimedPass && showActions {
-                Button { state.allowFor(3600, device: device) } label: {
-                    pauseLabel("1h")
-                }.buttonStyle(.borderless).help("Allow auto-connect for 1 hour")
-            }
-        } else if !device.isBlocked, let remaining = device.allowanceRemaining {
-            Button { state.clearTimedPass(device: device) } label: {
-                pauseLabel(Self.shortDuration(remaining)).foregroundStyle(Color.secondary)
-            }.buttonStyle(.borderless).help("End temporary auto-connect allowance")
-        } else if device.isBlocked {
-            // Keep the temporary allowance and manual control visually grouped.
-            HStack(spacing: indicatorSpacing) {
-                if settings.allowTimedPass && (showActions || device.allowanceRemaining != nil) {
-                    Button {
-                        if device.allowanceRemaining != nil {
-                            state.clearTimedPass(device: device)
-                        } else {
-                            state.allowFor(3600, device: device)
-                        }
-                    } label: {
-                        pauseLabel(device.allowanceRemaining.map { Self.shortDuration($0) } ?? "1h")
-                            .foregroundStyle(Color.secondary)
-                    }
-                    .buttonStyle(.borderless)
-                    .help(device.allowanceRemaining != nil
-                          ? "End temporary auto-connect allowance"
-                          : "Allow auto-connect for 1 hour")
-                    .accessibilityLabel(device.allowanceRemaining != nil ? "Cancel temporary auto-connect" : "Allow auto-connect for 1 hour")
-                }
-                Button {
-                    state.setBlocked(false, device: device)
-                } label: {
-                    let iconColor = device.allowanceRemaining != nil ? Color.secondary : Color.accentColor
-                    AutoConnectBlockIcon()
-                        .foregroundStyle(iconColor)
-                        .frame(height: 26)
-                }
-                .buttonStyle(.borderless)
-                .help(device.allowanceRemaining != nil
-                      ? "Allow auto-connect"
-                      : "Allow auto-connect")
-                .accessibilityLabel("Auto-connect blocked, \(device.name)")
-                .accessibilityHint("Allows auto-connect")
-            }
-        } else if showActions {
-            Button {
-                state.setBlocked(true, device: device)
-            } label: {
-                AutoConnectBlockIcon()
-                    .foregroundStyle(Color.secondary)
-                    .frame(height: 26)
-            }
-            .buttonStyle(.borderless)
-            .help("Block auto-connect")
-            .accessibilityLabel("Block auto-connect, \(device.name)")
+    private var blockToggle: some View {
+        Button {
+            state.setBlocked(!device.isBlocked, device: device)
+        } label: {
+            AutoConnectBlockIcon()
+                .foregroundStyle(device.isBlocked ? Color.accentColor : Color.secondary)
+                .frame(height: 26)
         }
-    }
-
-    private func pauseLabel(_ duration: String) -> some View {
-        HStack(spacing: 0) {
-            Image(systemName: "pause.circle.fill")
-            Text(duration).font(.caption2.monospacedDigit())
-        }
-        .fixedSize()
-    }
-
-    private static func shortDuration(_ s: TimeInterval) -> String {
-        let m = Int(s) / 60
-        return m >= 1 ? "\(m)m" : "\(Int(s))s"
+        .buttonStyle(.borderless)
+        .help(device.isBlocked ? "Allow auto-connect" : "Block auto-connect")
+        .accessibilityLabel(device.isBlocked ? "Auto-connect blocked, \(device.name)" : "Block auto-connect, \(device.name)")
+        .accessibilityHint(device.isBlocked ? "Allows auto-connect" : "")
     }
 }

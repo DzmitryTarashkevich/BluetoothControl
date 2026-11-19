@@ -7,6 +7,9 @@ struct MenuContentView: View {
     let quit: () -> Void
     @State private var quitHovering = false
     @State private var settingsMenuOpen = false
+    @State private var settingsTriggerHovered = false
+    @State private var settingsCommandsHovered = false
+    @State private var settingsCloseTask: Task<Void, Never>?
     // The keyboard-highlighted device (drives the pill + ↑/↓/Return). This is a plain @State
     // we fully control — NOT @FocusState — because @FocusState in a reused NSHostingView keeps
     // syncing to AppKit's first responder and the highlight wouldn't clear on a later open.
@@ -56,6 +59,9 @@ struct MenuContentView: View {
             highlightedDevice = nil
             keyboardFocus = nil
             settingsMenuOpen = false
+            settingsCloseTask?.cancel()
+            settingsTriggerHovered = false
+            settingsCommandsHovered = false
         }
         // Keep the real keyboard focus in sync with our highlight so key presses land.
         .onChange(of: highlightedDevice) { keyboardFocus = highlightedDevice }
@@ -99,6 +105,11 @@ struct MenuContentView: View {
         }
         .padding(.top, 4)
         .fixedSize(horizontal: false, vertical: true)
+        .onHover { hovering in
+            settingsCommandsHovered = hovering
+            if hovering { settingsCloseTask?.cancel() }
+            else { scheduleSettingsClose() }
+        }
     }
 
     /// Move the highlight up/down the device list, clamping at the ends. Starts from the
@@ -249,7 +260,10 @@ struct MenuContentView: View {
 
             Spacer()
 
-            Button { settingsMenuOpen.toggle() } label: {
+            Button {
+                if !settingsTriggerHovered { settingsMenuOpen.toggle() }
+                else { settingsMenuOpen = true }
+            } label: {
                 HStack(spacing: 5) {
                     Label("Settings", systemImage: "gearshape")
                     Image(systemName: settingsMenuOpen ? "chevron.up" : "chevron.down")
@@ -259,6 +273,15 @@ struct MenuContentView: View {
                 .foregroundStyle(.secondary)
             }
             .buttonStyle(.borderless)
+            .onHover { hovering in
+                settingsTriggerHovered = hovering
+                if hovering {
+                    settingsCloseTask?.cancel()
+                    settingsMenuOpen = true
+                } else {
+                    scheduleSettingsClose()
+                }
+            }
             .accessibilityValue(settingsMenuOpen ? "Expanded" : "Collapsed")
             .help(settingsMenuOpen ? "Hide settings commands" : "Show settings commands")
         }
@@ -266,6 +289,14 @@ struct MenuContentView: View {
         .frame(height: MenuLayout.footerHeight)
     }
 
+    private func scheduleSettingsClose() {
+        settingsCloseTask?.cancel()
+        settingsCloseTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled, !settingsTriggerHovered, !settingsCommandsHovered else { return }
+            settingsMenuOpen = false
+        }
+    }
 }
 
 /// Settings commands share the device rows' alignment and hover treatment.

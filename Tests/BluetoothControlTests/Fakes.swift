@@ -8,6 +8,9 @@ final class FakeController: BluetoothControlling {
 
     var devices: [String: Device] = [:]
     var disconnectSucceeds = true
+    var probedConnectionStates: [String: Bool] = [:]
+    var connectionProbeUnavailable = false
+    private(set) var connectionChecks: [Set<String>] = []
     private(set) var forceDisconnectCalls: [String] = []
     private(set) var observed: Set<String> = []
 
@@ -25,6 +28,18 @@ final class FakeController: BluetoothControlling {
     }
 
     func isConnected(_ address: String) -> Bool { devices[address]?.connected ?? false }
+    func refreshConnectionStates(addresses: Set<String>) async -> [String: BluetoothConnectionState] {
+        connectionChecks.append(addresses)
+        guard !connectionProbeUnavailable else { return [:] }
+        var states: [String: BluetoothConnectionState] = [:]
+        for address in addresses {
+            if let connected = probedConnectionStates.removeValue(forKey: address) {
+                setConnected(address, connected)
+            }
+            states[address] = isConnected(address) ? .connected : .disconnected
+        }
+        return states
+    }
     func name(of address: String) -> String { devices[address]?.name ?? address }
 
     func forceDisconnect(address: String) async -> Bool {

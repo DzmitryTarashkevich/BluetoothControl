@@ -21,10 +21,9 @@ Pick a paired Bluetooth device that you can turn on and off.
 
 Row UI: a device-type glyph in a chip (accent = connected, neutral = disconnected; spinner
 while busy), a clickable device name, and a `hand.tap` control. Auto-connect blocking shows the hand
-in accent; allowed reveals a secondary hand on hover/focus. A temporary allowance uses
-secondary rather than accent. Hover/focus actions overlay the trailing row content without
-moving the battery, shortcut, or active indicators; check both with and without timed pass.
-Do not expect the old red/green prohibition icons.
+in accent. A device with auto-connect allowed reveals a secondary hand on hover or focus.
+Hover and focus actions overlay the trailing row content without moving the battery,
+shortcut or blocking indicators.
 
 Header: the row begins with the app title, without an app icon, followed by the `hand.tap` global mode button. The button is accent when global auto-connect blocking is on, secondary otherwise. Clicking toggles the global policy without changing individual settings. Bluetooth off hides the device list.
 
@@ -42,8 +41,8 @@ the same panel. Notification and launch-at-login controls are in app Settings.
 | 3 | **Doesn't drop at startup** | Connect a device, block its auto-connect, **Quit**, launch again | Stays connected until its first disconnect. Log: `PERMIT session (connected at launch) …`. Sleep/wake keeps it connected too (wake sweep respects the session) |
 | 4 | **Auto-disconnect** | Disconnect a device with auto-connect blocked. Power it on so macOS auto-connects | Brief connection then disconnect. Banner if notifications enabled. Log: `BLOCK … disconnecting` → `DISCONNECT ok` |
 | 5 | **Block doesn't drop current session** | A connected, allowed device → enable auto-connect blocking | Stays connected (block only affects the future) |
-| 6 | **Manual connect / row hit area** | Click a blocked device row's name, device glyph and shortcut badge in turn; test trailing controls separately | Every non-control area toggles connection, including blank space within that area. Manual connect stays allowed (grace window), log: `ALLOW (manual grace)`. Blocking/pause controls do not toggle the connection |
-| 7 | **Notification actions** | Trigger a blocked connection and try Connect once and Allow for 1 hour separately, including in global mode | Connect once permits one session; Allow for 1 hour permits reconnects for an hour. Neither changes auto-connect blocking settings; after expiry the next auto-connect is blocked |
+| 6 | **Manual connect / row hit area** | Click a blocked device row's name, device glyph and shortcut badge in turn; test trailing controls separately | Every non-control area toggles connection, including blank space within that area. Manual connect stays allowed (grace window), log: `ALLOW (manual grace)`. Blocking controls affect future connections |
+| 7 | **Notification actions** | Trigger a blocked connection, expand the notification and click Connect once. Disconnect and trigger another automatic connection. Repeat in global mode | Connect once permits the current session. The next automatic connection is blocked |
 | 8 | **Allowed device left alone** | Take an *unblocked* device, connect from Control Center | Stays connected, no block banner or BLOCK log entry |
 | 9 | **Global auto-connect blocking control** | Enable global mode with mixed individual settings; disable it again | Global mode blocks all, hides individual hands and preserves existing connections and settings; after disabling, previous individual hands return |
 | 10 | **Notifications** | Disable Notify when blocked in app Settings, then trigger a block | No block banner; enforcement still disconnects the device |
@@ -56,7 +55,6 @@ the same panel. Notification and launch-at-login controls are in app Settings.
 | 16a | **BLE mouse icon** | Connect a mouse whose name does not contain “mouse” (for example LIFT), then disconnect it and restart the app | The device row shows a mouse icon while connected and retains it after disconnect and restart. |
 | 17 | **Menu-bar states** | Turn on Settings → Preview all menu bar icons; observe the cycle, then close Settings; toggle status | All states cycle every second; indicators appear above the hand without masking the base, with matching visible height and lower edge; horizontal low-battery symbol replaces the count. Closing Settings restores live status. Status off shows the plain icon. Check readability and clipping at display scale. |
 | 18 | **Diagnostics** | Settings → Troubleshooting → Export Diagnostics… | Text file with state, event log and this run's unified-log entries |
-| 15 | **Optional timed control** | Enable the per-device timed-pass setting, hover/focus a blocked device row, start then cancel its pause; disable the setting | Pause glyph stays beside countdown; hand becomes secondary during allowance. Cancel/disable clears allowance without forcing immediate disconnect. Setting is off by default |
 | 16 | **Hotkeys / HUD / power** | Assign a device shortcut; use with Bluetooth off, then switch Bluetooth off mid-connect; try a duplicate binding | Power-on then connect with a success HUD once the link is connected; switch-off settles busy/HUD state. Optional HUDs stack top-right independently. Duplicate rejected, existing binding retained; clear works for every binding |
 | 17 | **Menu keyboard / layout** | Open by hotkey; use arrows, Return, Esc; reopen by mouse; toggle Bluetooth | Keyboard highlight clears on reopen; off hides list and resizes panel without a flash. Settings tabs retain title and show complete switches on first open |
 

@@ -32,15 +32,19 @@ final class BluetoothController: NSObject, BluetoothControlling {
     /// Phase-0 spike disconnected in 2 attempts on macOS 26.5; 8 gives margin
     /// against the OS re-paging a device between our attempts.
     let maxDisconnectAttempts = 8
-    /// After each closeConnection() we poll isConnected() in short steps so we
-    /// return the instant the link actually drops, instead of waiting a fixed delay.
-    private let pollStep: Duration = .milliseconds(60)
-    private let pollsPerAttempt = 5   // ~300ms window per closeConnection() before retrying
+    // A profile can reconnect almost immediately while the local object still says
+    // disconnected. Give the link time to settle before confirming each close.
+    private let disconnectSettleDelay: Duration = .milliseconds(300)
 
     private var connectNotification: IOBluetoothUserNotification?
     private var nameChangeObserver: NSObjectProtocol?
     private let batteryReader = BatteryReader()
     private let hidKindReader = HIDDeviceKindReader()
+    private let connectionProbeRunner = BatteryProbeRunner()
+    private var connectionProbe: Task<[String: BluetoothConnectionState], Never>?
+    private var pendingConnectionChecks: Set<String> = []
+    private var changesDuringProbe: Set<String> = []
+    private var connectionOverrides: [String: BluetoothConnectionState] = [:]
 
     // MARK: - Enumeration
 
@@ -54,7 +58,7 @@ final class BluetoothController: NSObject, BluetoothControlling {
         batteryReader.reconcile(devices)
         return devices.map {
             let address = normalizeAddress($0.addressString)
-            let connected = $0.isConnected()
+            let connected = connectionState(of: $0, address: address)
             let classicKind = DeviceKind.from(major: Int($0.deviceClassMajor), minor: Int($0.deviceClassMinor))
             let kind = classicKind == .unknown ? hidKindReader.kind(for: address) : classicKind
             return PairedDevice(
@@ -78,7 +82,73 @@ final class BluetoothController: NSObject, BluetoothControlling {
     }
 
     func isConnected(_ address: String) -> Bool {
-        device(forAddress: address)?.isConnected() ?? false
+        guard let device = device(forAddress: address) else { return false }
+        return connectionState(of: device, address: normalizeAddress(address))
+    }
+
+    private func connectionState(of device: IOBluetoothDevice, address: String) -> Bool {
+        let connected = device.isConnected()
+        guard let verified = connectionOverrides[address] else { return connected }
+        let verifiedConnected = verified == .connected
+        if connected == verifiedConnected { connectionOverrides[address] = nil }
+        return verifiedConnected
+    }
+
+    /// Apply one fresh read for all waiting checks. The local IOBluetooth object may
+    /// lag behind the system, so only a fresh reading can confirm a disconnect.
+    func refreshConnectionStates(addresses: Set<String>) async -> [String: BluetoothConnectionState] {
+        guard !addresses.isEmpty else { return [:] }
+        pendingConnectionChecks.formUnion(addresses)
+        if let connectionProbe { return await connectionProbe.value }
+
+        let probe = Task {
+            defer {
+                pendingConnectionChecks.removeAll()
+                changesDuringProbe.removeAll()
+                connectionProbe = nil
+            }
+            let snapshot = await readConnectionStates()
+            guard !Task.isCancelled else { return [String: BluetoothConnectionState]() }
+            let results = snapshot.filter { pendingConnectionChecks.contains($0.key) && !changesDuringProbe.contains($0.key) }
+            for (address, state) in results {
+                connectionOverrides[address] = state
+                if state == .connected { observeDisconnect(address: address) }
+            }
+            return results
+        }
+        connectionProbe = probe
+        return await probe.value
+    }
+
+    func invalidateConnectionStates() {
+        connectionOverrides.removeAll()
+        connectionProbe?.cancel()
+    }
+
+    private func readConnectionStates() async -> [String: BluetoothConnectionState] {
+        let url = Bundle.main.executableURL?.deletingLastPathComponent().appendingPathComponent("BatteryProbe")
+        let runner = connectionProbeRunner
+        return await Task.detached(priority: .utility) { () -> [String: BluetoothConnectionState] in
+            let result = runner.read(url, arguments: ["--connection-states"])
+            guard case .success(let output) = result else {
+                logEvent(Log.connect, "Connection helper read: \(result)")
+                return [:]
+            }
+            var states: [String: BluetoothConnectionState] = [:]
+            for line in output.split(whereSeparator: \.isNewline) {
+                let fields = line.split(separator: " ")
+                guard fields.count == 2, let state = BluetoothConnectionState(rawValue: String(fields[1])),
+                      state != .unknown else { continue }
+                states[String(fields[0])] = state
+            }
+            return states
+        }.value
+    }
+
+    private func freshConnectionState(address: String) async -> BluetoothConnectionState {
+        // An outstanding read may have sampled before the close request.
+        if let connectionProbe { _ = await connectionProbe.value }
+        return await refreshConnectionStates(addresses: [address])[address] ?? .unknown
     }
 
     // MARK: - Observation
@@ -133,6 +203,8 @@ final class BluetoothController: NSObject, BluetoothControlling {
         let le = device.responds(to: NSSelectorFromString("isLowEnergyConnection"))
             && (device.value(forKey: "isLowEnergyConnection") as? Bool ?? false)
         Task { @MainActor in
+            if connectedAtCallback { connectionOverrides[address] = nil }
+            if connectionProbe != nil { changesDuringProbe.insert(address) }
             logEvent(Log.connect, "CONNECT event — [\(diagnosticDeviceID(address))] "
                 + "connectedAtCallback=\(connectedAtCallback) transport=\(le ? "LE" : "classic")")
             coordinator?.connectEventReceived(address: address, name: name)
@@ -162,6 +234,8 @@ final class BluetoothController: NSObject, BluetoothControlling {
         notification.unregister()
         Task { @MainActor in
             disconnectNotifications[address] = nil
+            connectionOverrides[address] = nil
+            if connectionProbe != nil { changesDuringProbe.insert(address) }
             logEvent(Log.connect, "DISCONNECT event — [\(diagnosticDeviceID(address))]")
             batteryReader.disconnected(address)
             coordinator?.deviceDisconnected(address: address)
@@ -185,21 +259,28 @@ final class BluetoothController: NSObject, BluetoothControlling {
             log.error("forceDisconnect: device \(diagnosticDeviceID(address), privacy: .public) not found")
             return false
         }
-        // Fast path: if it's somehow already gone, done.
-        if !dev.isConnected() { return true }
+        let key = normalizeAddress(address)
+        if !isConnected(key) {
+            switch await freshConnectionState(address: key) {
+            case .disconnected: return true
+            case .unknown: return false
+            case .connected: break
+            }
+        }
         let started = ContinuousClock.now
         for attempt in 1...maxDisconnectAttempts {
             let rc = dev.closeConnection()
-            // Poll in short steps so we exit the moment the link drops.
-            for _ in 0..<pollsPerAttempt {
-                try? await Task.sleep(for: pollStep)
-                if !dev.isConnected() {
-                    logEvent(Log.connect, "closeConnection [\(address)] dropped after \(attempt) attempt(s), "
-                        + "\(Self.ms(ContinuousClock.now - started))ms")
-                    return true
-                }
+            try? await Task.sleep(for: disconnectSettleDelay)
+            switch await freshConnectionState(address: key) {
+            case .disconnected:
+                logEvent(Log.connect, "closeConnection [\(key)] dropped after \(attempt) attempt(s), "
+                    + "\(Self.ms(ContinuousClock.now - started))ms")
+                return true
+            case .unknown:
+                return false
+            case .connected:
+                log.debug("closeConnection attempt \(attempt) rc=\(rc) still connected")
             }
-            log.debug("closeConnection attempt \(attempt) rc=\(rc) still connected")
         }
         logEvent(Log.connect, "closeConnection [\(address)] FAILED after \(maxDisconnectAttempts) attempts, "
             + "\(Self.ms(ContinuousClock.now - started))ms")

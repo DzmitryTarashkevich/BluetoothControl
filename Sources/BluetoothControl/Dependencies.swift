@@ -10,11 +10,17 @@ struct PairedDevice: Equatable {
     let battery: BatteryInfo?
 }
 
+enum BluetoothConnectionState: String {
+    case connected, disconnected, unknown
+}
+
 /// The Bluetooth operations the enforcement policy depends on (real: `BluetoothController`).
 @MainActor
 protocol BluetoothControlling: AnyObject {
     func enumeratePaired(includeBattery: Bool) -> [PairedDevice]
     func isConnected(_ address: String) -> Bool
+    /// A missing or inconclusive reading is unknown. The display can retain its last observation.
+    func refreshConnectionStates(addresses: Set<String>) async -> [String: BluetoothConnectionState]
     func name(of address: String) -> String
     func forceDisconnect(address: String) async -> Bool
     /// One-shot watch for the device's next disconnect.

@@ -82,15 +82,6 @@ struct GeneralTab: View {
                             help: "Shows a notification when a device with auto-connect blocked connects automatically and is disconnected.") {
                     Toggle("Notify when auto-connect is blocked", isOn: $settings.notifyWhenBlocked).labelsHidden()
                 }
-                SettingsRow(title: "Enable 1-hour auto-connect option", symbol: "pause.circle.fill",
-                            help: "Adds an option to temporarily allow a device with auto-connect blocked to connect automatically for one hour. Turning this off ends all active allowances.") {
-                    Toggle("Enable 1-hour auto-connect option", isOn: Binding(
-                        get: { settings.allowTimedPass },
-                        set: { enabled in
-                            settings.allowTimedPass = enabled
-                            if !enabled { state.clearAllTimedPasses() }
-                        })).labelsHidden()
-                }
                 SettingsRow(title: "Show Bluetooth status in menu bar", symbol: "menubar.rectangle",
                             help: "Updates the icon to show connected devices, low battery, blocked auto-connections, and Bluetooth availability.") {
                     Toggle("Show Bluetooth status in menu bar", isOn: $settings.dynamicTrayIcon).labelsHidden()

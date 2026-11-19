@@ -11,7 +11,8 @@ enum BatteryProbeResult: Equatable {
 final class BatteryProbeRunner: @unchecked Sendable {
     private let active = OSAllocatedUnfairLock<Process?>(initialState: nil)
 
-    func read(_ url: URL?, timeout: TimeInterval = 2, outputLimit: Int = 65_536) -> BatteryProbeResult {
+    func read(_ url: URL?, arguments: [String] = [], timeout: TimeInterval = 2,
+              outputLimit: Int = 65_536) -> BatteryProbeResult {
         guard let url, FileManager.default.isExecutableFile(atPath: url.path) else { return .unavailable }
         let process = Process()
         guard active.withLock({ current in
@@ -23,6 +24,7 @@ final class BatteryProbeRunner: @unchecked Sendable {
             if !process.isRunning { clear(process) }
         }
         process.executableURL = url
+        process.arguments = arguments
         process.standardInput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
         let pipe = Pipe()

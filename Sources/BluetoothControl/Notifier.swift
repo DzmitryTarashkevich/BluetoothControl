@@ -2,27 +2,20 @@ import Combine
 import Foundation
 import UserNotifications
 
-/// User-facing notifications. The "blocked" notification carries an "Allow" action that
-/// grants a 1-hour allowance and reconnects the device (handled by AppState).
+/// User-facing notifications, including a one-time connect action for blocked devices.
 @MainActor
 final class Notifier: NSObject, UNUserNotificationCenterDelegate, BlockNotifying {
-    /// Addresses the user tapped "Allow" for.
-    let allowRequests = PassthroughSubject<String, Never>()
     let connectOnceRequests = PassthroughSubject<String, Never>()
 
     private let center = UNUserNotificationCenter.current()
     private let blockedCategory = "BLOCKED_DEVICE"
-    private let allowAction = "ALLOW"
     private let connectOnceAction = "CONNECT_ONCE"
 
     func setUp() {
         center.delegate = self
-        let allow = UNNotificationAction(identifier: allowAction,
-                                         title: "Allow for 1 hour",
-                                         options: [])
         let once = UNNotificationAction(identifier: connectOnceAction, title: "Connect once", options: [])
         let category = UNNotificationCategory(identifier: blockedCategory,
-                                              actions: [once, allow],
+                                              actions: [once],
                                               intentIdentifiers: [],
                                               options: [])
         center.setNotificationCategories([category])
@@ -63,11 +56,8 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate, BlockNotifying
         let address = response.notification.request.content.userInfo["address"] as? String
         await MainActor.run {
             fileLog("NOTIF action=\(actionID) address=\(address ?? "nil")")
-            guard let address else { return }
-            if actionID == connectOnceAction { connectOnceRequests.send(address); return }
-            guard actionID == allowAction else { return }
-            logEvent(Log.policy, "User allowed (1h) [\(diagnosticDeviceID(address))]")
-            allowRequests.send(address)
+            guard actionID == connectOnceAction, let address else { return }
+            connectOnceRequests.send(address)
         }
     }
 

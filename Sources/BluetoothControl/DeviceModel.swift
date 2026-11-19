@@ -9,7 +9,6 @@ struct BTDevice: Identifiable, Hashable {
     var isBlocked: Bool      // derived from Blocklist at snapshot time
     var isBusy: Bool         // a connect/disconnect is in progress
     var kind: DeviceKind = .unknown
-    var allowanceRemaining: TimeInterval? = nil  // seconds left on a standing allow window
     var battery: BatteryInfo? = nil              // connected devices only, when reported
 
     /// SF Symbol matching what macOS shows for this device class in its own menus.

@@ -39,16 +39,23 @@ struct ConnectEventCoordinatorTests {
         #expect(!coordinator.permitsBatteryRead(address: addr))
     }
 
-    @Test func globalModeBlocksIndividuallyAllowedDevicesButHonorsAllowance() async {
+    @Test func globalModeBlocksAutomaticReconnectAfterManualSession() async {
         blocklist.setBlocked(false, address: addr)
         settings.manualOnlyForAll = true
         await autoConnect()
         #expect(controller.forceDisconnectCalls == [addr])
-        coordinator.allow(address: addr, for: 3600)
+        coordinator.noteManualConnect(address: addr)
         clock.advance(by: 3)
         await autoConnect()
         #expect(controller.isConnected(addr))
         #expect(!blocklist.isBlocked(addr))
+
+        coordinator.deviceDisconnected(address: addr)
+        controller.setConnected(addr, false)
+        clock.advance(by: 3)
+        await autoConnect()
+        #expect(controller.forceDisconnectCalls == [addr, addr])
+        #expect(!controller.isConnected(addr))
     }
 
     /// The device (re)connects and IOBluetooth reports it.
@@ -109,23 +116,6 @@ struct ConnectEventCoordinatorTests {
         #expect(!controller.isConnected(addr))
     }
 
-    @Test func standingAllowancePermitsUntilDisconnect() async {
-        coordinator.allow(address: addr, for: 3600)
-        await autoConnect()
-        #expect(controller.forceDisconnectCalls.isEmpty)
-
-        clock.advance(by: 4000)  // allowance expired mid-session: still not dropped
-        coordinator.sweepBlockedConnected(reason: "periodic")
-        await coordinator.waitForPendingDisconnects()
-        #expect(controller.isConnected(addr))
-
-        coordinator.deviceDisconnected(address: addr)
-        controller.setConnected(addr, false)
-        clock.advance(by: 5)
-        await autoConnect()
-        #expect(controller.forceDisconnectCalls == [addr])
-    }
-
     @Test func stormDefersThenRecheckDisconnects() async {
         for _ in 0..<3 {
             await autoConnect()
@@ -172,13 +162,15 @@ struct ConnectEventCoordinatorTests {
         await coordinator.waitForPendingDisconnects()
         #expect(controller.isConnected(addr))
         #expect(controller.forceDisconnectCalls == [other])
+        #expect(controller.connectionChecks == [[addr, other]])
     }
 
-    @Test func sweepEndsSessionOfDeviceSeenDisconnected() {
+    @Test func sweepEndsSessionOfDeviceSeenDisconnected() async {
         controller.setConnected(addr, true)
         coordinator.permitCurrentSession(address: addr, reason: "manual")
         controller.setConnected(addr, false)
         coordinator.sweepBlockedConnected(reason: "periodic")
+        await coordinator.waitForPendingDisconnects()
         #expect(!coordinator.isPermitted(addr))
         #expect(!controller.observed.contains(addr))
     }
@@ -190,6 +182,51 @@ struct ConnectEventCoordinatorTests {
         clock.advance(by: coordinator.linkSettleDelay + 0.1)
         await coordinator.waitForPendingDisconnects()
         #expect(controller.forceDisconnectCalls == [addr])
+    }
+
+    @Test func reconnectReportedByFreshProbeIsBlockedEvenWhenLocalStateStaysDisconnected() async {
+        await autoConnect()
+        clock.advance(by: 0.2)
+        coordinator.connectEventReceived(address: addr, name: "Anker PowerConf S3")
+        #expect(!controller.isConnected(addr))
+        controller.probedConnectionStates[addr] = true
+
+        clock.advance(by: coordinator.linkSettleDelay + 0.1)
+        await coordinator.waitForPendingDisconnects()
+
+        #expect(controller.forceDisconnectCalls == [addr, addr])
+        #expect(!controller.isConnected(addr))
+    }
+
+    @Test func sweepFindsAReconnectWithNoEventAndStaleLocalState() async {
+        await autoConnect()
+        controller.probedConnectionStates[addr] = true
+        #expect(!controller.isConnected(addr))
+
+        coordinator.sweepBlockedConnected(reason: "periodic")
+        await coordinator.waitForPendingDisconnects()
+
+        #expect(controller.forceDisconnectCalls == [addr, addr])
+        #expect(!controller.isConnected(addr))
+    }
+
+    @Test func unavailableSweepDoesNotEndAPermittedSession() async {
+        controller.setConnected(addr, true)
+        coordinator.permitCurrentSession(address: addr, reason: "manual")
+        controller.setConnected(addr, false)
+        controller.connectionProbeUnavailable = true
+
+        coordinator.sweepBlockedConnected(reason: "periodic")
+        await coordinator.waitForPendingDisconnects()
+
+        #expect(coordinator.isPermitted(addr))
+        #expect(controller.observed.contains(addr))
+        #expect(controller.forceDisconnectCalls.isEmpty)
+
+        controller.connectionProbeUnavailable = false
+        coordinator.sweepBlockedConnected(reason: "periodic")
+        await coordinator.waitForPendingDisconnects()
+        #expect(!coordinator.isPermitted(addr))
     }
 
     @Test func failedDisconnectIsRetried() async {

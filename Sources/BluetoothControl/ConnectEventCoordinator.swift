@@ -32,11 +32,6 @@ final class ConnectEventCoordinator {
     private var manualGraceUntil: [String: Date] = [:]
     let manualGraceWindow: TimeInterval = 60
 
-    // Standing allowance: a per-device "don't enforce blocking until T" window. Unlike
-    // manualGraceUntil this is read but NOT consumed — every connect within the window
-    // is allowed. The device stays in the blocklist; enforcement is merely suspended.
-    private var allowUntil: [String: Date] = [:]
-
     // Debounce: duplicate connect callbacks for the same address within this window are
     // not re-evaluated immediately; a recheck runs once the window has passed instead.
     private var lastHandled: [String: Date] = [:]
@@ -58,11 +53,13 @@ final class ConnectEventCoordinator {
     private var disconnecting: [String: Task<Void, Never>] = [:]
 
     // Connections that are legitimately up and must not be dropped until they end:
-    // connected at launch, connected while not blocked, manual connects and connects
-    // inside an allowance. Value = reason, for logs. Cleared on disconnect.
+    // connected at launch, connected while not blocked, or connected manually.
+    // The value records the reason for logging. Cleared on disconnect.
     private var permittedSessions: [String: String] = [:]
 
     private var rechecks: [String: AnyCancellable] = [:]
+    private var checkingConnections: [String: Task<Void, Never>] = [:]
+    private var activeSweep: Task<Void, Never>?
     let linkSettleDelay: TimeInterval = 1.5
     let failedDisconnectRetryDelay: TimeInterval = 3
 
@@ -91,31 +88,6 @@ final class ConnectEventCoordinator {
         manualGraceUntil[normalizeAddress(address)] = nil
     }
 
-    // MARK: - Standing allowance
-
-    /// Suspend auto-connect enforcement for `duration` seconds without removing the
-    /// device from the blocklist.
-    func allow(address: String, for duration: TimeInterval) {
-        let key = normalizeAddress(address)
-        allowUntil[key] = clock.now.addingTimeInterval(duration)
-        logEvent(Log.policy, "ALLOW window \(Int(duration))s — [\(key)]")
-        events.send(.stateChanged)
-    }
-
-    /// Remaining allowance in seconds, or nil if none / expired.
-    func allowanceRemaining(address: String) -> TimeInterval? {
-        guard let until = allowUntil[normalizeAddress(address)] else { return nil }
-        let remaining = until.timeIntervalSince(clock.now)
-        return remaining > 0 ? remaining : nil
-    }
-
-    /// Drop any standing allowance (e.g. when the user explicitly re-blocks).
-    func clearAllowance(address: String) {
-        allowUntil[normalizeAddress(address)] = nil
-    }
-
-    func clearAllAllowances() { allowUntil.removeAll() }
-
     private func isBlocked(_ address: String) -> Bool {
         settings.manualOnlyForAll || blocklist.isBlocked(address)
     }
@@ -125,7 +97,6 @@ final class ConnectEventCoordinator {
         let key = normalizeAddress(address)
         return !isBlocked(key) || isPermitted(key)
             || (manualGraceUntil[key] ?? .distantPast) > clock.now
-            || allowanceRemaining(address: key) != nil
     }
 
     // MARK: - Permitted sessions
@@ -214,15 +185,7 @@ final class ConnectEventCoordinator {
 
     /// Policy for a blocked + connected device that isn't a manual grace connect.
     private func evaluateBlocked(_ key: String, name: String, now: Date, trigger: String, notify: Bool) {
-        // Standing allowance: the session stays permitted until it ends, so expiry never
-        // yanks a device mid-use.
-        if let until = allowUntil[key], until > now {
-            usage.markUsed(key, at: now)
-            logEvent(Log.policy, "ALLOW (standing window, \(Int(until.timeIntervalSince(now)))s left) — [\(diagnosticDeviceID(key))]")
-            permitCurrentSession(address: key, reason: "allowance")
-            return
-        }
-
+        guard disconnecting[key] == nil else { return }
         if let cooldown = stormCooldownUntil[key], cooldown > now {
             let wait = cooldown.timeIntervalSince(now)
             logEvent(Log.policy, "STORM cooldown — [\(diagnosticDeviceID(key))]; disconnect deferred \(Int(wait.rounded(.up)))s (\(trigger))")
@@ -260,32 +223,57 @@ final class ConnectEventCoordinator {
         }
     }
 
-    /// Awaits every in-flight forced disconnect (tests, diagnostics).
+    /// Awaits the current checks and any disconnects they initiate.
     func waitForPendingDisconnects() async {
-        while let task = disconnecting.values.first {
+        while let task = activeSweep ?? checkingConnections.values.first ?? disconnecting.values.first {
             await task.value
         }
     }
 
     /// Disconnect every blocked device that is connected without a permitted session
-    /// (and isn't within a grace/allowance window). Run periodically, after wake and after
+    /// or manual grace. Run periodically, after wake and after
     /// Bluetooth powers on.
     func sweepBlockedConnected(reason: String) {
-        let now = clock.now
-        pruneStaleState(now: now)
-        for d in controller.enumeratePaired(includeBattery: false) {
-            if !d.isConnected {
-                if permittedSessions.removeValue(forKey: d.address) != nil {
-                    logEvent(Log.policy, "SESSION ended (seen disconnected by sweep) — [\(d.address)]")
-                    controller.forgetDisconnectObserver(address: d.address)
-                }
-                continue
-            }
-            guard isBlocked(d.address), disconnecting[d.address] == nil,
-                  permittedSessions[d.address] == nil else { continue }
-            if let until = manualGraceUntil[d.address], until > now { continue }
-            evaluateBlocked(d.address, name: d.name, now: now, trigger: "sweep: \(reason)", notify: false)
+        guard activeSweep == nil else { return }
+        pruneStaleState(now: clock.now)
+        let devices = controller.enumeratePaired(includeBattery: false)
+        let blockedDevices = devices.filter { isBlocked($0.address) }
+        for device in devices where !device.isConnected && !isBlocked(device.address) {
+            endDisconnectedSession(address: device.address)
         }
+        guard !blockedDevices.isEmpty else { return }
+
+        activeSweep = Task {
+            defer {
+                activeSweep = nil
+                events.send(.stateChanged)
+            }
+            let states = await controller.refreshConnectionStates(addresses: Set(blockedDevices.map(\.address)))
+            guard !Task.isCancelled else { return }
+            for device in blockedDevices {
+                let address = device.address
+                switch states[address] ?? .unknown {
+                case .connected:
+                    guard needsRecheck(address) else { continue }
+                    evaluateBlocked(address, name: device.name, now: clock.now,
+                                    trigger: "sweep: \(reason)", notify: false)
+                case .disconnected:
+                    endDisconnectedSession(address: address)
+                case .unknown:
+                    break
+                }
+            }
+        }
+    }
+
+    func cancelSweep() {
+        activeSweep?.cancel()
+    }
+
+    private func endDisconnectedSession(address: String) {
+        guard permittedSessions.removeValue(forKey: address) != nil else { return }
+        logEvent(Log.policy, "SESSION ended (seen disconnected by sweep) — [\(address)]")
+        controller.forgetDisconnectObserver(address: address)
     }
 
     // MARK: - Rechecks
@@ -301,13 +289,26 @@ final class ConnectEventCoordinator {
     var pendingRecheckCount: Int { rechecks.count }
 
     private func recheck(_ key: String, reason: String) {
+        guard checkingConnections[key] == nil, needsRecheck(key) else { return }
+        checkingConnections[key] = Task {
+            defer {
+                checkingConnections[key] = nil
+                events.send(.stateChanged)
+            }
+            let states = await controller.refreshConnectionStates(addresses: [key])
+            guard states[key] == .connected, needsRecheck(key) else { return }
+            controller.observeDisconnect(address: key)
+            let now = clock.now
+            lastHandled[key] = now
+            evaluateBlocked(key, name: controller.name(of: key), now: now,
+                            trigger: "recheck: \(reason)", notify: false)
+        }
+    }
+
+    private func needsRecheck(_ key: String) -> Bool {
         let now = clock.now
-        guard isBlocked(key), controller.isConnected(key),
-              disconnecting[key] == nil, permittedSessions[key] == nil else { return }
-        if let until = manualGraceUntil[key], until > now { return }
-        lastHandled[key] = now
-        evaluateBlocked(key, name: controller.name(of: key), now: now,
-                        trigger: "recheck: \(reason)", notify: false)
+        return isBlocked(key) && disconnecting[key] == nil && permittedSessions[key] == nil
+            && (manualGraceUntil[key] ?? .distantPast) <= now
     }
 
     // MARK: - Storm detection
@@ -338,7 +339,6 @@ final class ConnectEventCoordinator {
     /// over a long-running session.
     private func pruneStaleState(now: Date) {
         manualGraceUntil = manualGraceUntil.filter { $0.value > now }
-        allowUntil = allowUntil.filter { $0.value > now }
         lastHandled = lastHandled.filter { now.timeIntervalSince($0.value) < stormWindow }
         stormCooldownUntil = stormCooldownUntil.filter { $0.value > now }
         stormNotified = stormNotified.filter { now.timeIntervalSince($0.value) < stormNotifyInterval }
@@ -358,7 +358,6 @@ final class ConnectEventCoordinator {
         return """
         permittedSessions: \(permittedSessions.map { "\($0.key) (\($0.value))" }.sorted().joined(separator: ", "))
         manualGrace: \(fmt(manualGraceUntil))
-        allowances: \(fmt(allowUntil))
         stormCooldown: \(fmt(stormCooldownUntil))
         disconnecting: \(disconnecting.keys.sorted().joined(separator: ", "))
         pendingRechecks: \(rechecks.keys.sorted().joined(separator: ", "))

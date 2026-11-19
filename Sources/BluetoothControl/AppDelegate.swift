@@ -103,7 +103,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 logEvent(Log.core, "WAKE — re-arming notifications and sweeping")
                 self.controller.stopObservingConnections()
                 self.controller.startObservingConnections()
-                self.coordinator.sweepBlockedConnected(reason: "wake")
+                if self.power.isPoweredOn { self.coordinator.sweepBlockedConnected(reason: "wake") }
                 self.appState.refresh()
                 self.appState.connectSelectedAfterWake()
             }
@@ -181,9 +181,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         appState.bluetoothPowerChanged
             .sink { [weak self] poweredOn in
-                self?.hud.bluetoothPowerSettled()
+                guard let self else { return }
+                self.hud.bluetoothPowerSettled()
                 logEvent(Log.core, "POWER \(poweredOn ? "on" : "off")")
-                if poweredOn { self?.scheduleSweep(after: .seconds(3), reason: "power on") }
+                if poweredOn {
+                    self.scheduleSweep(after: .seconds(3), reason: "power on")
+                } else {
+                    self.sweepTask?.cancel()
+                    self.coordinator.cancelSweep()
+                    self.controller.invalidateConnectionStates()
+                }
             }
             .store(in: &cancellables)
 

@@ -1,7 +1,7 @@
 <div align="center">
   <h1><sup><img src="Resources/AppIconArtwork.png" width="72" align="middle" alt="App icon"></sup> Bluetooth Control</h1>
   <p>A lightweight Bluetooth menu for macOS with advanced controls for auto-connect, keyboard shortcuts, and sleep and wake.</p>
-  <p><a href="https://github.com/DzmitryTarashkevich/BluetoothControl/releases/tag/v1.0-rc.2"><img src="docs/images/view-releases.png" width="172" alt="View latest release"></a></p>
+  <p><a href="https://github.com/DzmitryTarashkevich/BluetoothControl/releases/tag/v1.0-rc.3"><img src="docs/images/view-releases.png" width="172" alt="View latest release"></a></p>
   <p>
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/images/bluetooth-menu.png">
@@ -16,25 +16,25 @@
 
 ## What you can do
 
-- **[Control auto-connect](#auto-connect-and-temporary-exceptions).** Keep devices paired, get notified when the app blocks a connection, and allow exceptions for an hour.
+- **[Control auto-connect](#auto-connect-and-manual-connections).** Keep devices paired, get notified when the app blocks a connection, and connect manually when needed.
 - **[Connect with a shortcut](#keyboard-shortcuts).** Toggle your favorite device from any app.
 - **[Set rules for sleep and wake](#sleep-and-wake).** Turn Bluetooth off during sleep and choose which devices reconnect when your Mac wakes.
 - **[See Bluetooth status at a glance](#menu-bar-status).** The menu bar icon shows how many devices are connected and flags low battery or a blocked connection.
 
 ## Install
 
-1. Download the ZIP from the [latest release](https://github.com/DzmitryTarashkevich/BluetoothControl/releases/tag/v1.0-rc.2), unzip it, and move **Bluetooth Control.app** to **Applications**.
+1. Download the ZIP from the [latest release](https://github.com/DzmitryTarashkevich/BluetoothControl/releases/tag/v1.0-rc.3), unzip it, and move **Bluetooth Control.app** to **Applications**.
 2. Open the app and allow Bluetooth access.
 
 ## Using Bluetooth Control
 
-Click **Settings** at the bottom right of the menu, then choose **App Settings** for the app or **Bluetooth Settings** for macOS. Turn on **General → Launch at login** to start the app when you log in.
+Hover over or click **Settings** at the bottom right of the menu, then choose **App Settings** for the app or **Bluetooth Settings** for macOS. Turn on **General → Launch at login** to start the app when you log in.
 
-### Auto-connect and temporary exceptions
+### Auto-connect and manual connections
 
 Hover over a device and click <img src="docs/images/auto-connect-control.png" width="20" height="20" alt="the stop-hand icon"> to block its auto-connect. Click the device name to connect or disconnect it yourself, or use its assigned shortcut. Use the same stop-hand icon in the header to block auto-connect for all devices. Turning it off restores your individual rules.
 
-Turn on **General → Notify when auto-connect is blocked** to get a notification with **Connect once** and **Allow for 1 hour**. For a one-hour exception directly in the menu, turn on **General → Enable 1-hour auto-connect option**, then hover over the blocked device and click <img src="docs/images/temporary-allowance-control.png" width="20" height="20" alt="the pause icon">. Click it again to end the allowance early.
+Turn on **General → Notify when auto-connect is blocked** to get a notification with **Connect once**. That action connects the device for the current session and keeps auto-connect blocked for future connections.
 
 > macOS has no per-device auto-connect switch. Bluetooth Control detects and drops unwanted connections just after they start, so a blocked device may connect briefly. Turning on blocking leaves an existing connection active until it disconnects. To connect a blocked device yourself, use Bluetooth Control.
 
@@ -69,7 +69,7 @@ The number on the icon shows your connected devices. A warning appears for low b
 
 ## Development
 
-[![Release candidate archive verified](https://img.shields.io/badge/RC%20archive-verified-3d6a97)](https://github.com/DzmitryTarashkevich/BluetoothControl/releases/tag/v1.0-rc.2)
+[![Release candidate archive verified](https://img.shields.io/badge/RC%20archive-verified-3d6a97)](https://github.com/DzmitryTarashkevich/BluetoothControl/releases/tag/v1.0-rc.3)
 
 With the macOS Command Line Tools installed, run `NO_INSTALL=1 sh build.sh` to build a local app bundle. See the [build and release guide](docs/BUILD.md) for signing, tests, and packaging, and the [product specification](SPEC.md) for detailed behavior.
 

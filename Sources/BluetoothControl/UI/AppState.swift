@@ -113,9 +113,6 @@ final class AppState: ObservableObject {
                 self.refresh()
             }
             .store(in: &cancellables)
-        notifier.allowRequests
-            .sink { [weak self] address in self?.allowFromNotification(address: address) }
-            .store(in: &cancellables)
         notifier.connectOnceRequests
             .sink { [weak self] address in
                 guard let self, let device = self.devices.first(where: { $0.address == normalizeAddress(address) }), !device.isConnected else { return }
@@ -183,7 +180,6 @@ final class AppState: ObservableObject {
                             isBlocked: blocklist.isBlocked($0.address),
                             isBusy: deviceOperations.isBusy($0.address),
                             kind: $0.kind,
-                            allowanceRemaining: coordinator.allowanceRemaining(address: $0.address),
                             battery: poweredOn ? $0.battery : nil) }
             .sorted {
                 if $0.isConnected != $1.isConnected { return $0.isConnected }
@@ -279,43 +275,14 @@ final class AppState: ObservableObject {
         refresh()
     }
 
-    /// Blocking does NOT disconnect a current session — it only affects future
-    /// auto-connects. Clearing grace/allowance windows makes the block take effect cleanly.
+    /// Blocking applies to future auto-connects and permits the current session.
     private func applyBlock(_ shouldBlock: Bool, to device: BTDevice) {
         blocklist.setBlocked(shouldBlock, address: device.address)
         guard shouldBlock else { return }
         coordinator.clearManualGrace(address: device.address)
-        coordinator.clearAllowance(address: device.address)
         if device.isConnected {
             coordinator.permitCurrentSession(address: device.address, reason: "connected when blocked")
         }
-    }
-
-    /// Grant a temporary standing allowance without removing the device from the blocklist.
-    func allowFor(_ duration: TimeInterval, device: BTDevice) {
-        coordinator.allow(address: device.address, for: duration)
-        refresh()
-    }
-
-    /// "Allow" from the block notification: 1-hour allowance, then a normal manual connect.
-    private func allowFromNotification(address: String) {
-        coordinator.allow(address: address, for: 3600)
-        refresh()
-        guard let device = devices.first(where: { $0.address == normalizeAddress(address) }),
-              !device.isConnected else { return }
-        connect(device)
-    }
-
-    /// Clear all active timed-allowance windows (called when the feature is disabled in settings).
-    func clearAllTimedPasses() {
-        coordinator.clearAllAllowances()
-        refresh()
-    }
-
-    /// Cancel the timed-allowance window for a single device.
-    func clearTimedPass(device: BTDevice) {
-        coordinator.clearAllowance(address: device.address)
-        refresh()
     }
 
     /// Header toggle: if everything is already blocked, allow all; otherwise block all.
@@ -323,7 +290,6 @@ final class AppState: ObservableObject {
         let blockEverything = !settings.manualOnlyForAll
         cancelWakeConnections()
         if blockEverything {
-            coordinator.clearAllAllowances()
             for device in devices where device.isConnected {
                 coordinator.permitCurrentSession(address: device.address, reason: "connected when global manual-only enabled")
             }
@@ -465,7 +431,6 @@ final class AppState: ObservableObject {
         let deviceLines = devices.map { d in
             var line = "  [\(diagnosticDeviceID(d.address))] kind=\(d.kind) connected=\(d.isConnected) manualOnly=\(d.isBlocked)"
             if let b = d.battery { line += " battery=\(b.summary)" }
-            if let a = d.allowanceRemaining { line += " allowance=\(Int(a))s" }
             return line
         }
         let state = """

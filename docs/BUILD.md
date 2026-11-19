@@ -123,13 +123,13 @@ Sources/BluetoothControl/
   BluetoothController.swift      IOBluetooth: enumerate, observe, disconnect-with-retry
   BluetoothPowerController.swift Private IOBluetooth power control + CoreBluetooth state events
   ConnectEventCoordinator.swift  Policy: manual-vs-auto, permitted sessions, rechecks, sweeps,
-                                 allowance, storm backoff
+                                 storm backoff
   BatteryReader.swift            Battery levels (IOBluetooth properties, IORegistry HID fallback)
   TrayIcon.swift                 Menu-bar icon states (template artwork + SF Symbol badges)
   Diagnostics.swift              Export diagnostics / reveal event log
   Blocklist.swift                Blocked address set in UserDefaults
   Settings.swift                 Persisted settings (notify, hotkeys, per-device combos)
-  Notifier.swift                 Notifications with an "Allow (1h)" action
+  Notifier.swift                 Block and reconnect-storm notifications, Connect once action
   HotKeyCenter.swift             Global Carbon hotkeys (no Accessibility permission)
   LoginItem.swift                Launch at login (SMAppService)
   ActivityToken.swift            App Nap opt-out scoped to a disconnect/connect
