@@ -22,23 +22,7 @@ struct MenuContentView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            header
-            // When Bluetooth is off the whole device list (and its dividers) disappears,
-            // like the system menu; only the header toggle and footer remain.
-            if !state.bluetoothAuthorized {
-                Divider().padding(.horizontal, MenuLayout.contentInset)
-                unauthorizedNotice
-                Divider().padding(.horizontal, MenuLayout.contentInset)
-            } else if state.bluetoothPoweredOn {
-                Divider().padding(.horizontal, MenuLayout.contentInset)
-                deviceList
-                Divider().padding(.horizontal, MenuLayout.contentInset)
-            }
-            if let notice = state.wakeSelectionNotice {
-                Text(notice)
-                    .font(.caption).foregroundStyle(.secondary)
-                    .menuRowInset().padding(.vertical, 6)
-            }
+            deviceControls
             if settingsMenuOpen {
                 settingsCommands
             }
@@ -57,6 +41,7 @@ struct MenuContentView: View {
         .onKeyPress(.downArrow) { moveHighlight(1); return .handled }
         .onKeyPress(.return) {
             if let addr = highlightedDevice, let d = state.devices.first(where: { $0.address == addr }) {
+                settingsMenuOpen = false
                 state.toggle(d)
                 return .handled
             }
@@ -74,13 +59,41 @@ struct MenuContentView: View {
         }
         // Keep the real keyboard focus in sync with our highlight so key presses land.
         .onChange(of: highlightedDevice) { keyboardFocus = highlightedDevice }
+        .onChange(of: keyboardFocus) {
+            if keyboardFocus != nil { settingsMenuOpen = false }
+        }
+    }
+
+    private var deviceControls: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            header
+            // When Bluetooth is off the device list and its dividers disappear.
+            if !state.bluetoothAuthorized {
+                Divider().padding(.horizontal, MenuLayout.contentInset)
+                unauthorizedNotice
+                Divider().padding(.horizontal, MenuLayout.contentInset)
+            } else if state.bluetoothPoweredOn {
+                Divider().padding(.horizontal, MenuLayout.contentInset)
+                deviceList
+                Divider().padding(.horizontal, MenuLayout.contentInset)
+            }
+            if let notice = state.wakeSelectionNotice {
+                Text(notice)
+                    .font(.caption).foregroundStyle(.secondary)
+                    .menuRowInset().padding(.vertical, 6)
+            }
+        }
+        .contentShape(Rectangle())
+        // Close the disclosure while allowing the tapped device control to act as usual.
+        .simultaneousGesture(TapGesture().onEnded { settingsMenuOpen = false },
+                             including: settingsMenuOpen ? .all : .subviews)
     }
 
     private var settingsCommands: some View {
         VStack(spacing: 1) {
             SettingsMenuRow(title: "App Settings…", shortcut: settings.showShortcutsInMenu ? "⌘," : nil,
                             action: state.openSettings)
-            SettingsMenuRow(title: "Bluetooth System Settings…", shortcut: settings.showShortcutsInMenu ? "⌥⌘," : nil,
+            SettingsMenuRow(title: "Bluetooth Settings…", shortcut: settings.showShortcutsInMenu ? "⌥⌘," : nil,
                             action: state.openBluetoothSettings)
             Divider().padding(.horizontal, MenuLayout.contentInset)
         }
@@ -93,6 +106,7 @@ struct MenuContentView: View {
     private func moveHighlight(_ delta: Int) {
         let devices = state.devices
         guard !devices.isEmpty else { return }
+        settingsMenuOpen = false
         let current = highlightedDevice.flatMap { addr in devices.firstIndex { $0.address == addr } }
         let next = current.map { max(0, min(devices.count - 1, $0 + delta)) }
             ?? (delta > 0 ? 0 : devices.count - 1)

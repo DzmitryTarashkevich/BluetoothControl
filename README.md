@@ -5,7 +5,7 @@
   <p>
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/images/bluetooth-menu.png">
-      <img src="docs/images/bluetooth-menu-light.png" width="410" alt="Bluetooth Control opens below its menu bar icon. The Headphones row shows a shortcut and the hand icon for blocked auto-connect.">
+      <img src="docs/images/bluetooth-menu-light.png" width="410" alt="Bluetooth Control opens below its menu bar icon. The Headphones row shows a shortcut and a stop sign for blocked auto-connect. Settings appears at the bottom.">
     </picture>
   </p>
   <p>
@@ -28,7 +28,7 @@
 
 ## Using Bluetooth Control
 
-Click **Settings** at the bottom right of the menu, then choose **App Settings** or **Bluetooth System Settings**. Turn on **General → Launch at login** to start the app when you log in.
+Click **Settings** at the bottom right of the menu, then choose **App Settings** for the app or **Bluetooth Settings** for macOS. Turn on **General → Launch at login** to start the app when you log in.
 
 ### Auto-connect and temporary exceptions
 

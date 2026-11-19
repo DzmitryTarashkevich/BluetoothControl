@@ -122,9 +122,10 @@ notifications. Every sweep leaves permitted sessions alone.
 On first launch macOS asks for Bluetooth permission — **allow it** (otherwise the device list
 is empty; the panel then shows an **Open Privacy Settings** button and the tray icon gets a
 `!` badge). Both left- and right-click open the same panel. Its footer contains Quit and
-Settings. Clicking Settings reveals App Settings (⌘,) and Bluetooth System Settings (⌥⌘,)
-above the footer in the same panel. Clicking Settings again collapses the commands, and
-the panel starts collapsed each time it opens. The settings commands use the same row
+Settings. Clicking Settings reveals App Settings (⌘,) and Bluetooth Settings (⌥⌘,)
+above the footer in the same panel. The commands collapse when Settings is clicked again,
+when the user clicks back into the device controls or navigates to a device with the keyboard,
+and when the panel closes. The settings commands use the same row
 highlight as the device list. The shortcuts work while the panel is open. Notifications
 and launch-at-login are configured inside Settings, not separate footer toggles. If macOS
 needs approval for the login item, Settings says so and links to Login Items. Before registration, an unavailable login-item status does not display an error or disable
