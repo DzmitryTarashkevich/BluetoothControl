@@ -4,7 +4,10 @@
   <p><strong>Control your Bluetooth devices.</strong></p>
   <p>An expanded Bluetooth menu for macOS. Manage auto-connect, connect with keyboard shortcuts, and set rules for sleep and wake.</p>
   <p><a href="https://github.com/DzmitryTarashkevich/BluetoothControl/releases"><img src="docs/images/view-releases.png" width="138" alt="View releases on GitHub"></a></p>
-  <p>Requires macOS 14 or later.</p>
+  <p>
+    <a href="#install"><img src="https://img.shields.io/badge/macOS-14%2B-3d6a97" alt="Requires macOS 14 or later"></a>
+    <a href="COPYRIGHT"><img src="https://img.shields.io/badge/license-GPLv3%2B-555555" alt="GNU GPL version 3 or later"></a>
+  </p>
   <img src="docs/images/bluetooth-menu.png" width="446" alt="Bluetooth Control opens below its menu bar icon. The Headphones row shows a shortcut and the hand icon for blocked auto-connect.">
 </div>
 
