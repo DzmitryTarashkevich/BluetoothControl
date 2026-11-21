@@ -5,10 +5,11 @@ import Testing
 @MainActor
 struct TrayIconTests {
     @Test func settingsPreviewCyclesOnlyThroughUsefulExamples() {
-        #expect(TraySettingsPreview.states == [.connected, .lowBattery, .blockedRecently])
+        #expect(TraySettingsPreview.states == [.connected, .lowBattery, .blockedRecently, .off])
         #expect(TraySettingsPreview.next(after: .connected) == .lowBattery)
         #expect(TraySettingsPreview.next(after: .lowBattery) == .blockedRecently)
-        #expect(TraySettingsPreview.next(after: .blockedRecently) == .connected)
+        #expect(TraySettingsPreview.next(after: .blockedRecently) == .off)
+        #expect(TraySettingsPreview.next(after: .off) == .connected)
     }
 
     @Test func exclamationIndicatorHasReadableStrokeWidth() throws {
@@ -75,6 +76,19 @@ struct TrayIconTests {
                 == "Blocked an auto-connect — 2 devices connected")
         #expect(TrayState.lowBattery.accessibilityDescription(connectedCount: 1)
                 == "Bluetooth Control — low battery — 1 device connected")
+    }
+
+    @Test func bluetoothOffIconIsDimmerButReadable() throws {
+        func opacity(_ state: TrayState) throws -> CGFloat {
+            let image = try #require(TrayIcon.image(for: state, connectedCount: 0, dynamic: true))
+            let data = try #require(image.tiffRepresentation)
+            let bitmap = try #require(NSBitmapImageRep(data: data))
+            return (0..<bitmap.pixelsHigh).reduce(CGFloat.zero) { sum, y in
+                sum + (0..<bitmap.pixelsWide).reduce(CGFloat.zero) { $0 + (bitmap.colorAt(x: $1, y: y)?.alphaComponent ?? 0) }
+            }
+        }
+        let ratio = try opacity(.off) / opacity(.idle)
+        #expect(ratio > 0.5 && ratio < 0.85)
     }
 
     @Test func idleOffAndUnauthorizedIndicatorsHaveExpectedAppearance() throws {

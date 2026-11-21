@@ -108,7 +108,7 @@ session. An unconfirmed reading leaves the session in place for the next check.
   dims the icon; missing permission dims it and shows `!`. The tooltip retains the connection
   count during warnings. With the setting off, only the plain icon is shown. The icon beside
   this setting mirrors the actual menu-bar icon. While enabled, hovering over the row cycles
-  through connected, low-battery and blocked examples every two seconds; leaving the row restores
+  through connected, low-battery, blocked and Bluetooth-off examples every second; leaving the row restores
   the current status. Reduce Motion keeps the actual status visible. The preview never changes
   the actual menu-bar icon.
 - **Diagnostics:** an always-on event log at `~/Library/Logs/Bluetooth Control/events-v2.log`

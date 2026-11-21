@@ -518,7 +518,7 @@ struct SettingsRow<Trailing: View>: View {
             previewState = .connected
             guard hovering, trayPreview?.enabled == true, !reduceMotion else { return }
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(2))
+                try? await Task.sleep(for: .seconds(1))
                 guard !Task.isCancelled else { return }
                 previewState = TraySettingsPreview.next(after: previewState)
             }
