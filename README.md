@@ -1,6 +1,6 @@
 <div align="center">
   <h1><sup><img src="Resources/AppIconArtwork.png" width="72" align="middle" alt="App icon"></sup> Bluetooth Control</h1>
-  <p>A lightweight menu bar app that gives you more control over Bluetooth on your Mac.</p>
+  <p>A lightweight Bluetooth menu for macOS with advanced controls for auto-connect, keyboard shortcuts, and sleep and wake.</p>
   <p><a href="https://github.com/DzmitryTarashkevich/BluetoothControl/releases/tag/v1.0-rc.5"><img src="docs/images/view-releases.png" width="172" alt="View latest release"></a></p>
   <p>
     <picture>
