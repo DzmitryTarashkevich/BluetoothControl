@@ -11,8 +11,8 @@
   <p>
     <a href="#install"><img src="https://img.shields.io/badge/macOS-14%2B-3d6a97" alt="Requires macOS 14 or later"></a>
     <a href="COPYRIGHT"><img src="https://img.shields.io/badge/license-GPLv3%2B-555555" alt="GNU GPL version 3 or later"></a>
-    <a href="https://github.com/sponsors/DzmitryTarashkevich"><img src="https://img.shields.io/badge/sponsor-%2330363D.svg?style=for-the-badge&amp;logo=GitHub-Sponsors&amp;logoColor=%23EA4AAA" alt="Support on GitHub Sponsors"></a>
-    <a href="https://ko-fi.com/dzmitrytarashkevich"><img src="https://img.shields.io/badge/Ko--fi-%23F16061.svg?style=for-the-badge&amp;logo=ko-fi&amp;logoColor=white" alt="Support on Ko-fi"></a>
+    <a href="https://github.com/sponsors/DzmitryTarashkevich"><img src="https://img.shields.io/badge/sponsor-%2330363D.svg?style=flat&amp;logo=GitHub-Sponsors&amp;logoColor=%23EA4AAA" alt="Support on GitHub Sponsors"></a>
+    <a href="https://ko-fi.com/dzmitrytarashkevich"><img src="https://img.shields.io/badge/Ko--fi-%23F16061.svg?style=flat&amp;logo=ko-fi&amp;logoColor=white" alt="Support on Ko-fi"></a>
   </p>
 </div>
 
