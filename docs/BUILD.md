@@ -50,15 +50,15 @@ README release links in the same update. Build the exact commit being pushed wit
 signing identity for the self-signed channel and keep the ZIP and SHA-256 file with the release.
 
 ```sh
-next_build=61                    # Set this above the preceding preview's build number.
+next_build=62                    # Set this above the preceding preview's build number.
 RELEASE_CHANNEL=self-signed RELEASE_PRERELEASE=1 \
   SIGN_IDENTITY="$(cat release-signing-fingerprint)" BUILD_NUMBER="$next_build" sh release.sh
 ```
 
-Tag the pushed commit and publish the preview. Download the attached ZIP from GitHub and
-verify its checksum, signatures, and both architectures before deleting superseded GitHub
-prereleases. Keep the old Git tags for source history. End the private preview workflow when
-preparing the first public release.
+`release.sh` checks the bundle signature and both architectures. Tag the pushed commit and
+publish the preview. Confirm that the release tag points to that commit and the uploaded ZIP's
+SHA-256 matches the local archive, then delete superseded GitHub prereleases. Keep the old Git
+tags for source history. End this workflow when preparing the first public release.
 
 ### Public releases
 
