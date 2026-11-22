@@ -27,6 +27,8 @@ final class HotKeyRecordingCoordinator: ObservableObject {
 struct HotKeyRecorderView: NSViewRepresentable {
     @Binding var combo: KeyCombo?
     var validate: ((KeyCombo) -> String?)? = nil
+    var beginOnAppear = false
+    var onFocusLost: (() -> Void)? = nil
 
     func makeNSView(context: Context) -> RecorderNSView {
         let v = RecorderNSView()
@@ -35,12 +37,14 @@ struct HotKeyRecorderView: NSViewRepresentable {
             v?.isRecording = false
             v?.needsDisplay = true
         }
+        v.beginOnAppear = beginOnAppear
         return v
     }
 
     func updateNSView(_ nsView: RecorderNSView, context: Context) {
         nsView.currentCombo = combo
         nsView.validate = validate
+        nsView.onFocusLost = onFocusLost
         nsView.needsDisplay = true
     }
 }
@@ -49,6 +53,10 @@ final class RecorderNSView: NSView {
     var currentCombo: KeyCombo?
     var onChange: ((KeyCombo?) -> Void)?
     var validate: ((KeyCombo) -> String?)?
+    var onFocusLost: (() -> Void)?
+    var beginOnAppear = false
+    private var windowObserver: NSObjectProtocol?
+    private var clickMonitor: Any?
 
     /// Drives the recording UI AND suspends/restores global hotkeys via the shared
     /// coordinator, so an in-use combo reaches this field instead of firing its action.
@@ -174,7 +182,9 @@ final class RecorderNSView: NSView {
             errorText = nil
             needsDisplay = true
         }
-        return super.resignFirstResponder()
+        let result = super.resignFirstResponder()
+        if result, let onFocusLost { DispatchQueue.main.async { onFocusLost() } }
+        return result
     }
 
     // MARK: - Accessibility
@@ -202,6 +212,33 @@ final class RecorderNSView: NSView {
     // stop — otherwise the global hotkeys would stay suspended via the coordinator.
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        if let windowObserver { NotificationCenter.default.removeObserver(windowObserver); self.windowObserver = nil }
+        if let clickMonitor { NSEvent.removeMonitor(clickMonitor); self.clickMonitor = nil }
+        if let window {
+            if onFocusLost != nil || beginOnAppear {
+                clickMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] event in
+                    guard let self, self.isRecording, let onFocusLost = self.onFocusLost else { return event }
+                    if event.window !== self.window || !self.bounds.contains(self.convert(event.locationInWindow, from: nil)) {
+                        DispatchQueue.main.async { onFocusLost() }
+                    }
+                    return event
+                }
+            }
+            if beginOnAppear {
+                beginOnAppear = false
+                DispatchQueue.main.async { [weak self, weak window] in
+                    guard let self, let window, self.window === window, window.makeFirstResponder(self) else { return }
+                    self.isRecording = true
+                    self.needsDisplay = true
+                }
+            }
+            windowObserver = NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: window, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self, self.isRecording, let onFocusLost = self.onFocusLost else { return }
+                    DispatchQueue.main.async { onFocusLost() }
+                }
+            }
+        }
         if window == nil && isRecording {
             isRecording = false
         }

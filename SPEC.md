@@ -76,7 +76,7 @@ session. An unconfirmed reading leaves the session in place for the next check.
   Settings → Shortcuts → Show shortcut labels in menu hides or shows shortcut labels in the menu (including ⌘Q) without disabling shortcuts; labels are shown by default.
   Explanations for non-obvious settings open from adjacent info buttons. General → Troubleshooting contains diagnostics export and explains its contents.
   The per-device shortcut list shows assigned devices only; Add excludes those already
-  assigned. Settings row titles stay on one line and truncate when space is limited; the full title is available on hover. The add row shows the selected device icon and aligns its recorder with assigned rows. Bindings survive unpairing and identify devices by Bluetooth address, with a
+  assigned. Settings row titles stay on one line and truncate when space is limited; the full title is available on hover. Add shortcut opens a device menu; selecting a device opens an aligned row and starts recording. If focus leaves before a shortcut is saved, the temporary row is dismissed. After saving, Add shortcut returns when other devices remain available. Bindings survive unpairing and identify devices by Bluetooth address, with a
   cached name/address fallback for display.
 - Reconnect-storm protection: after 3 enforcement attempts in 30s, pause 15s (warn at most
   once per 10 min, block banners muted meanwhile), then disconnect again if still connected.

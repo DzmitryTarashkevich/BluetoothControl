@@ -316,13 +316,21 @@ struct ShortcutsTab: View {
                 if showingAddRow {
                     addRow
                 } else if !availableDevices.isEmpty {
-                    Button {
-                        addPickerSelection = availableDevices.first?.address ?? ""
-                        showingAddRow = true
+                    Menu {
+                        ForEach(availableDevices, id: \.address) { device in
+                            Button {
+                                addPickerSelection = device.address
+                                showingAddRow = true
+                            } label: {
+                                Label(device.name, systemImage: device.symbolName)
+                            }
+                        }
                     } label: {
                         Label("Add shortcut", systemImage: "plus")
                     }
-                    .buttonStyle(.borderless)
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
                     .foregroundStyle(Color.accentColor)
                 }
             }
@@ -362,43 +370,24 @@ struct ShortcutsTab: View {
 
     @ViewBuilder
     private var addRow: some View {
-        HStack(spacing: 8) {
-            Image(systemName: deviceSymbol(for: addPickerSelection))
-                .foregroundStyle(.secondary)
-                .frame(width: SettingsLayout.iconWidth)
-            Picker("", selection: $addPickerSelection) {
-                ForEach(availableDevices, id: \.address) { device in
-                    Text(device.name).tag(device.address)
-                }
-            }
-            .labelsHidden()
-            .lineLimit(1)
-            .layoutPriority(-1)
-            Spacer(minLength: 12)
-
+        let address = addPickerSelection
+        SettingsRow(title: deviceName(for: address), symbol: deviceSymbol(for: address)) {
             HStack(spacing: 6) {
                 HotKeyRecorderView(combo: Binding(
                     get: { nil },
                     set: { newCombo in
-                        guard let combo = newCombo, !addPickerSelection.isEmpty else { return }
-                        settings.hotkeyPerDevice[addPickerSelection] = combo
-                        // Cache the display name for when the device is later unpaired.
-                        if let name = availableDevices.first(where: { $0.address == addPickerSelection })?.name {
-                            settings.hotkeyPerDeviceNames[addPickerSelection] = name
-                        }
+                        guard let combo = newCombo, showingAddRow, !addPickerSelection.isEmpty else { return }
+                        let address = addPickerSelection
+                        let name = deviceName(for: address)
+                        settings.hotkeyPerDeviceNames[address] = name
+                        settings.hotkeyPerDevice[address] = combo
                         showingAddRow = false
                     }
-                ), validate: { combo in
-                    settings.conflictingActionName(for: combo,
-                                                    excluding: .connectDevice(addPickerSelection))
-                })
+                ), validate: validator(for: .connectDevice(addPickerSelection)), beginOnAppear: true,
+                   onFocusLost: { if addPickerSelection == address { showingAddRow = false } })
                 .frame(width: SettingsLayout.recorderWidth)
-
-                Button {
-                    showingAddRow = false
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(.secondary)
+                Button { showingAddRow = false } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
                 }
                 .buttonStyle(.borderless)
                 .frame(width: SettingsLayout.clearButtonWidth)
@@ -406,7 +395,6 @@ struct ShortcutsTab: View {
                 .accessibilityLabel("Cancel")
             }
         }
-        .frame(minHeight: SettingsLayout.rowHeight)
     }
 
     private func removeBinding(_ address: String) {
