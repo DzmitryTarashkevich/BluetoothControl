@@ -11,6 +11,8 @@
   <p>
     <a href="#install"><img src="https://img.shields.io/badge/macOS-14%2B-3d6a97" alt="Requires macOS 14 or later"></a>
     <a href="COPYRIGHT"><img src="https://img.shields.io/badge/license-GPLv3%2B-555555" alt="GNU GPL version 3 or later"></a>
+    <a href="https://github.com/sponsors/DzmitryTarashkevich"><img src="https://img.shields.io/badge/support-GitHub%20Sponsors-555555" alt="Support on GitHub Sponsors"></a>
+    <a href="https://ko-fi.com/dzmitrytarashkevich"><img src="https://img.shields.io/badge/support-Ko--fi-555555" alt="Support on Ko-fi"></a>
   </p>
 </div>
 
@@ -66,10 +68,6 @@ The number on the icon shows your connected devices. A warning appears for low b
 
 - **Check for updates** in **Settings → General → Updates**. Builds with an update feed check automatically by default. Automatic installation is off by default, and you can turn it on in the same settings.
 - **Still stuck?** [Open an issue](https://github.com/DzmitryTarashkevich/BluetoothControl/issues) with your macOS version and what happened. You can export diagnostics from **Settings → General → Troubleshooting**.
-
-## Support development
-
-If Bluetooth Control helps you, you can support its development through [GitHub Sponsors](https://github.com/sponsors/DzmitryTarashkevich) or [Ko-fi](https://ko-fi.com/dzmitrytarashkevich).
 
 ## Development
 
