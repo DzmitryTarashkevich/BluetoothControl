@@ -214,6 +214,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
             }
             .store(in: &cancellables)
+
+        appState.menuLayoutChanged
+            .sink { [weak self] in
+                DispatchQueue.main.async {
+                    guard let self, self.panel.isVisible else { return }
+                    self.host.layoutSubtreeIfNeeded()
+                    self.resizePanelToContent(animated: true)
+                }
+            }
+            .store(in: &cancellables)
     }
 
     private func openSystemSettings(_ url: String) {
@@ -529,7 +539,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Size the panel to the hosting view's current content height and pin its top-left
     /// under the status item (atomic setFrame so the top edge stays put).
-    private func resizePanelToContent() {
+    private func resizePanelToContent(animated: Bool = false) {
         guard panelTopLeft != .zero else { return }
         var size = host.intrinsicContentSize
         if size.width < 1 { size.width = MenuLayout.panelWidth }
@@ -539,8 +549,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let current = panel.frame
         guard abs(current.height - size.height) > 0.5 || abs(current.width - size.width) > 0.5
               || current.origin.x != panelTopLeft.x else { return }
-        panel.setFrame(NSRect(x: panelTopLeft.x, y: panelTopLeft.y - size.height,
-                              width: size.width, height: size.height), display: true)
+        let frame = NSRect(x: panelTopLeft.x, y: panelTopLeft.y - size.height,
+                           width: size.width, height: size.height)
+        if animated && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.18
+                context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                panel.animator().setFrame(frame, display: true)
+            }
+        } else {
+            panel.setFrame(frame, display: true)
+        }
     }
 }
 

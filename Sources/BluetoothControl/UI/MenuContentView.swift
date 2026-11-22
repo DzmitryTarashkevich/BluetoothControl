@@ -59,6 +59,7 @@ struct MenuContentView: View {
         // Esc-to-close is handled by the panel's cancelOperation (works even when no SwiftUI
         // control has focus); see DropdownPanel.
         .onChange(of: state.keyboardFocusRequest) { highlightFirstDevice() }
+        .onChange(of: settingsMenuOpen) { state.menuLayoutChanged.send() }
         // Clear the highlight when asked (menu close + every open) so the pill never persists
         // into a later (e.g. mouse) open. Driving a plain @State makes this reliably stick.
         .onChange(of: state.clearHighlightRequest) {

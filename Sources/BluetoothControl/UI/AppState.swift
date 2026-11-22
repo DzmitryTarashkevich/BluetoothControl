@@ -36,6 +36,8 @@ final class AppState: ObservableObject {
 
     /// UI-originated requests the app shell (AppDelegate) carries out.
     let commands = PassthroughSubject<Command, Never>()
+    /// Requests a panel size refresh after the settings disclosure changes.
+    let menuLayoutChanged = PassthroughSubject<Void, Never>()
     /// A connect/disconnect finished: (address, reached the expected state).
     let actionCompleted = PassthroughSubject<(address: String, success: Bool), Never>()
     /// Wake connections use the same status pop-up as device shortcuts.
