@@ -290,7 +290,7 @@ struct ShortcutsTab: View {
                                 validate: validator(for: .toggleConnectMRU),
                                 failed: state.hotkeyFailures.contains(.toggleConnectMRU))
                 }
-                SettingsRow(title: "Toggle auto-connect blocking for all devices", symbol: "hand.raised.fill", blockIcon: true,
+                SettingsRow(title: "Toggle blocking for all devices", symbol: "hand.raised.fill", blockIcon: true,
                             help: "Turn auto-connect blocking on or off for all devices. Individual settings are preserved.") {
                     HotKeyField(combo: $settings.hotkeyToggleBlockAll,
                                 validate: validator(for: .toggleBlockAll),
@@ -363,42 +363,50 @@ struct ShortcutsTab: View {
     @ViewBuilder
     private var addRow: some View {
         HStack(spacing: 8) {
+            Image(systemName: deviceSymbol(for: addPickerSelection))
+                .foregroundStyle(.secondary)
+                .frame(width: SettingsLayout.iconWidth)
             Picker("", selection: $addPickerSelection) {
                 ForEach(availableDevices, id: \.address) { device in
                     Text(device.name).tag(device.address)
                 }
             }
             .labelsHidden()
-            .frame(minWidth: 120)
+            .lineLimit(1)
+            .layoutPriority(-1)
+            Spacer(minLength: 12)
 
-            HotKeyRecorderView(combo: Binding(
-                get: { nil },
-                set: { newCombo in
-                    guard let combo = newCombo, !addPickerSelection.isEmpty else { return }
-                    settings.hotkeyPerDevice[addPickerSelection] = combo
-                    // Cache the display name for when the device is later unpaired.
-                    if let name = availableDevices.first(where: { $0.address == addPickerSelection })?.name {
-                        settings.hotkeyPerDeviceNames[addPickerSelection] = name
+            HStack(spacing: 6) {
+                HotKeyRecorderView(combo: Binding(
+                    get: { nil },
+                    set: { newCombo in
+                        guard let combo = newCombo, !addPickerSelection.isEmpty else { return }
+                        settings.hotkeyPerDevice[addPickerSelection] = combo
+                        // Cache the display name for when the device is later unpaired.
+                        if let name = availableDevices.first(where: { $0.address == addPickerSelection })?.name {
+                            settings.hotkeyPerDeviceNames[addPickerSelection] = name
+                        }
+                        showingAddRow = false
                     }
-                    showingAddRow = false
-                }
-            ), validate: { combo in
-                settings.conflictingActionName(for: combo,
-                                                excluding: .connectDevice(addPickerSelection))
-            })
-            .fixedSize()
+                ), validate: { combo in
+                    settings.conflictingActionName(for: combo,
+                                                    excluding: .connectDevice(addPickerSelection))
+                })
+                .frame(width: SettingsLayout.recorderWidth)
 
-            Button {
-                showingAddRow = false
-            } label: {
-                Image(systemName: "xmark.circle.fill")
-                    .foregroundStyle(.secondary)
+                Button {
+                    showingAddRow = false
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.borderless)
+                .frame(width: SettingsLayout.clearButtonWidth)
+                .help("Cancel")
+                .accessibilityLabel("Cancel")
             }
-            .buttonStyle(.borderless)
-            .frame(width: SettingsLayout.clearButtonWidth)
-            .help("Cancel")
         }
-        .frame(minHeight: 24)
+        .frame(minHeight: SettingsLayout.rowHeight)
     }
 
     private func removeBinding(_ address: String) {
@@ -509,6 +517,9 @@ struct SettingsRow<Trailing: View>: View {
             .foregroundStyle(.secondary)
             .frame(width: SettingsLayout.iconWidth, alignment: trayPreview == nil ? .center : .leading)
             Text(title)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .help(title)
             if let help { SettingsInfoButton(title: "About \(title)", text: help) }
             Spacer(minLength: 12)
             trailing()

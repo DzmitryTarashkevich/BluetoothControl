@@ -12,6 +12,16 @@ struct SettingsLayoutTests {
         #expect(abs(empty.fittingSize.width - assigned.fittingSize.width) < 0.5)
     }
 
+    @Test func longShortcutTitleRemainsOneLineAtSettingsWidth() {
+        let host = NSHostingView(rootView: SettingsRow(
+            title: "Toggle auto-connect blocking for all devices", symbol: "hand.raised",
+            help: "Help") {
+                HotKeyField(combo: .constant(nil))
+            }.frame(width: 380))
+        let height = host.fittingSize.height
+        #expect(height <= 24)
+    }
+
     @Test func largeWindowFitsSmallVisibleArea() {
         let rect = SettingsWindowLayout.fittedFrame(
             NSRect(x: 100, y: 100, width: 500, height: 700),
