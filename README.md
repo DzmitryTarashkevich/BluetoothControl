@@ -9,10 +9,10 @@
     </picture>
   </p>
   <p>
-    <a href="#install"><img src="https://img.shields.io/badge/macOS-14%2B-3d6a97" alt="Requires macOS 14 or later"></a>
-    <a href="COPYRIGHT"><img src="https://img.shields.io/badge/license-GPLv3%2B-555555" alt="GNU GPL version 3 or later"></a>
-    <a href="https://github.com/sponsors/DzmitryTarashkevich"><img src="https://img.shields.io/badge/sponsor-%2330363D.svg?style=flat&amp;logo=GitHub-Sponsors&amp;logoColor=%23EA4AAA" alt="Support on GitHub Sponsors"></a>
-    <a href="https://ko-fi.com/dzmitrytarashkevich"><img src="https://img.shields.io/badge/Ko--fi-%23F16061.svg?style=flat&amp;logo=ko-fi&amp;logoColor=white" alt="Support on Ko-fi"></a>
+    <a href="#install"><img src="https://img.shields.io/badge/macOS%2014%2B-3d6a97?style=for-the-badge&amp;logo=apple&amp;logoColor=white" alt="Requires macOS 14 or later"></a>
+    <a href="COPYRIGHT"><img src="https://img.shields.io/badge/GPLv3%2B-555555?style=for-the-badge&amp;logo=gnu&amp;logoColor=white" alt="GNU GPL version 3 or later"></a>
+    <a href="https://github.com/sponsors/DzmitryTarashkevich"><img src="https://img.shields.io/badge/sponsor-%2330363D.svg?style=for-the-badge&amp;logo=GitHub-Sponsors&amp;logoColor=%23EA4AAA" alt="Support on GitHub Sponsors"></a>
+    <a href="https://ko-fi.com/dzmitrytarashkevich"><img src="https://img.shields.io/badge/Ko--fi-%23F16061.svg?style=for-the-badge&amp;logo=ko-fi&amp;logoColor=white" alt="Support on Ko-fi"></a>
   </p>
 </div>
 
@@ -71,7 +71,7 @@ The number on the icon shows your connected devices. A warning appears for low b
 
 ## Development
 
-[![Release candidate archive verified](https://img.shields.io/badge/RC%20archive-verified-3d6a97)](https://github.com/DzmitryTarashkevich/BluetoothControl/releases/tag/v1.0-rc.3)
+[![Release candidate archive verified](https://img.shields.io/badge/RC%20archive%20verified-3d6a97?style=for-the-badge&logo=github&logoColor=white)](https://github.com/DzmitryTarashkevich/BluetoothControl/releases/tag/v1.0-rc.3)
 
 With the macOS Command Line Tools installed, run `NO_INSTALL=1 sh build.sh` to build a local app bundle. See the [build and release guide](docs/BUILD.md) for signing, tests, and packaging, and the [product specification](SPEC.md) for detailed behavior.
 
