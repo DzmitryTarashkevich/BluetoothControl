@@ -10,6 +10,7 @@ struct MenuContentView: View {
     @State private var settingsMenuOpen = false
     @State private var settingsTriggerHovered = false
     @State private var settingsCommandsHovered = false
+    @State private var settingsOpenTask: Task<Void, Never>?
     @State private var settingsCloseTask: Task<Void, Never>?
     // The keyboard-highlighted device (drives the pill + ↑/↓/Return). This is a plain @State
     // we fully control — NOT @FocusState — because @FocusState in a reused NSHostingView keeps
@@ -50,6 +51,7 @@ struct MenuContentView: View {
         .onKeyPress(.downArrow) { moveHighlight(1); return .handled }
         .onKeyPress(.return) {
             if let addr = highlightedDevice, let d = state.devices.first(where: { $0.address == addr }) {
+                settingsOpenTask?.cancel()
                 settingsMenuOpen = false
                 state.toggle(d)
                 return .handled
@@ -66,6 +68,7 @@ struct MenuContentView: View {
             highlightedDevice = nil
             keyboardFocus = nil
             settingsMenuOpen = false
+            settingsOpenTask?.cancel()
             settingsCloseTask?.cancel()
             settingsTriggerHovered = false
             settingsCommandsHovered = false
@@ -73,7 +76,10 @@ struct MenuContentView: View {
         // Keep the real keyboard focus in sync with our highlight so key presses land.
         .onChange(of: highlightedDevice) { keyboardFocus = highlightedDevice }
         .onChange(of: keyboardFocus) {
-            if keyboardFocus != nil { settingsMenuOpen = false }
+            if keyboardFocus != nil {
+                settingsOpenTask?.cancel()
+                settingsMenuOpen = false
+            }
         }
     }
 
@@ -98,7 +104,10 @@ struct MenuContentView: View {
         }
         .contentShape(Rectangle())
         // Close the disclosure while allowing the tapped device control to act as usual.
-        .simultaneousGesture(TapGesture().onEnded { settingsMenuOpen = false },
+        .simultaneousGesture(TapGesture().onEnded {
+            settingsOpenTask?.cancel()
+            settingsMenuOpen = false
+        },
                              including: settingsMenuOpen ? .all : .subviews)
     }
 
@@ -112,6 +121,7 @@ struct MenuContentView: View {
         }
         .padding(.top, 4)
         .fixedSize(horizontal: false, vertical: true)
+        .contentShape(Rectangle())
         .onHover { hovering in
             settingsCommandsHovered = hovering
             if hovering { settingsCloseTask?.cancel() }
@@ -122,6 +132,7 @@ struct MenuContentView: View {
     /// Move the highlight up/down the device list, clamping at the ends. Starts from the
     /// connected/first device if nothing is highlighted yet.
     private func moveHighlight(_ delta: Int) {
+        settingsOpenTask?.cancel()
         let devices = state.devices
         guard !devices.isEmpty else { return }
         settingsMenuOpen = false
@@ -268,6 +279,7 @@ struct MenuContentView: View {
             Spacer()
 
             Button {
+                settingsOpenTask?.cancel()
                 if !settingsTriggerHovered { settingsMenuOpen.toggle() }
                 else { settingsMenuOpen = true }
             } label: {
@@ -280,12 +292,16 @@ struct MenuContentView: View {
                 .foregroundStyle(.secondary)
             }
             .buttonStyle(.borderless)
+            // Cover the full footer height, joining the commands' hover area at the divider.
+            .frame(height: MenuLayout.footerHeight)
+            .contentShape(Rectangle())
             .onHover { hovering in
                 settingsTriggerHovered = hovering
                 if hovering {
                     settingsCloseTask?.cancel()
-                    settingsMenuOpen = true
+                    scheduleSettingsOpen()
                 } else {
+                    settingsOpenTask?.cancel()
                     scheduleSettingsClose()
                 }
             }
@@ -294,6 +310,16 @@ struct MenuContentView: View {
         }
         .menuRowInset()
         .frame(height: MenuLayout.footerHeight)
+    }
+
+    private func scheduleSettingsOpen() {
+        settingsOpenTask?.cancel()
+        guard !settingsMenuOpen else { return }
+        settingsOpenTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(200))
+            guard !Task.isCancelled, settingsTriggerHovered else { return }
+            settingsMenuOpen = true
+        }
     }
 
     private func scheduleSettingsClose() {

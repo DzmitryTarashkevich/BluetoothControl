@@ -124,9 +124,9 @@ session. An unconfirmed reading leaves the session in place for the next check.
 On first launch macOS asks for Bluetooth permission — **allow it** (otherwise the device list
 is empty; the panel then shows an **Open Privacy Settings** button and the tray icon gets a
 `!` badge). Both left- and right-click open the same panel. Its footer contains Quit and
-Settings. Hovering over or clicking Settings reveals App Settings (⌘,) and Bluetooth Settings (⌥⌘,)
-above the footer in the same panel. The commands collapse when the pointer leaves the
-settings area after a short delay,
+Settings. Hovering over Settings for 200 ms or clicking it reveals App Settings (⌘,) and
+Bluetooth Settings (⌥⌘,) above the footer in the same panel. The button and commands have
+one continuous hover area. The commands collapse 200 ms after the pointer leaves that area,
 when the user clicks back into the device controls or navigates to a device with the keyboard,
 and when the panel closes. The settings commands use the same row
 highlight as the device list. The commands use a short SwiftUI slide and fade transition;
