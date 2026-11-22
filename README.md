@@ -19,9 +19,9 @@
 ## What you can do
 
 - **[Block auto-connect](#block-auto-connect)** for paired devices and connect them only when you want.
-- **[Use keyboard shortcuts](#shortcuts)** to connect or disconnect Bluetooth devices from any app.
-- **[Turn Bluetooth off during sleep](#sleep--wake)** and choose which devices reconnect on wake.
-- **[See how many devices are connected](#menu-bar-status)** right from the menu bar.
+- **[Toggle Bluetooth connections](#shortcuts)** with global shortcuts.
+- **[Turn Bluetooth off during sleep](#sleep--wake)** and reconnect on wake.
+- **[Show Bluetooth status in the menu bar](#menu-bar-status)**.
 
 ## Install
 
