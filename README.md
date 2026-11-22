@@ -67,6 +67,10 @@ The number on the icon shows your connected devices. A warning appears for low b
 - **Check for updates** in **Settings → General → Updates**. Builds with an update feed check automatically by default. Automatic installation is off by default, and you can turn it on in the same settings.
 - **Still stuck?** [Open an issue](https://github.com/DzmitryTarashkevich/BluetoothControl/issues) with your macOS version and what happened. You can export diagnostics from **Settings → General → Troubleshooting**.
 
+## Support development
+
+If Bluetooth Control helps you, you can support its development through [GitHub Sponsors](https://github.com/sponsors/DzmitryTarashkevich) or [Ko-fi](https://ko-fi.com/dzmitrytarashkevich).
+
 ## Development
 
 [![Release candidate archive verified](https://img.shields.io/badge/RC%20archive-verified-3d6a97)](https://github.com/DzmitryTarashkevich/BluetoothControl/releases/tag/v1.0-rc.3)
