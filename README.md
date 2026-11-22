@@ -18,10 +18,10 @@
 
 ## What you can do
 
-- **[Control auto-connect](#auto-connect-and-manual-connections).** Keep devices paired, get notified when the app blocks a connection, and connect manually when needed.
-- **[Connect with a shortcut](#keyboard-shortcuts).** Toggle your favorite device from any app.
-- **[Set rules for sleep and wake](#sleep-and-wake).** Turn Bluetooth off during sleep and choose which devices reconnect when your Mac wakes.
-- **[See Bluetooth status at a glance](#menu-bar-status).** The menu bar icon shows how many devices are connected and flags low battery or a blocked connection.
+- **[Block auto-connect](#block-auto-connect)** — Keep devices paired and connect them when you want.
+- **[Shortcuts](#shortcuts)** — Connect or disconnect Bluetooth devices from any app.
+- **[Sleep & Wake](#sleep--wake)** — Turn Bluetooth off during sleep and choose which devices reconnect on wake.
+- **[Menu bar status](#menu-bar-status)** — See how many devices are connected at a glance.
 
 ## Install
 
@@ -32,21 +32,23 @@
 
 Hover over or click **Settings** at the bottom right of the menu, then choose **App Settings** for the app or **Bluetooth Settings** for macOS. Turn on **General → Launch at login** to start the app when you log in.
 
-### Auto-connect and manual connections
+In the menu, use ↑/↓ to select a device, Return to connect or disconnect, and Esc to close the menu.
 
-Hover over a device and click <img src="docs/images/auto-connect-control.png" width="20" height="20" alt="the stop-hand icon"> to block its auto-connect. Click the device name to connect or disconnect it yourself, or use its assigned shortcut. Use the same stop-hand icon in the header to block auto-connect for all devices. Turning it off restores your individual rules.
+### Block auto-connect
+
+Hover over a device and click <img src="docs/images/auto-connect-control.png" width="20" height="20" alt="the stop-hand icon"> **Block auto-connect**. Click the device name or use its shortcut to connect or disconnect it yourself. The stop-hand icon in the header is **Block auto-connect for all devices**. Click it again to return to your individual rules.
 
 Turn on **General → Notify when auto-connect is blocked** to get a notification with **Connect once**. That action connects the device for the current session and keeps auto-connect blocked for future connections.
 
 > macOS has no per-device auto-connect switch. Bluetooth Control detects and drops unwanted connections just after they start, so a blocked device may connect briefly. Turning on blocking leaves an existing connection active until it disconnects. To connect a blocked device yourself, use Bluetooth Control.
 
-### Keyboard shortcuts
+### Shortcuts
 
-Go to **Settings → Shortcuts → Per device → Add shortcut**. Select a device and press your key combination when recording starts. Use the same shortcut to connect or disconnect that device from any app. You can also assign shortcuts to open the menu, toggle Bluetooth, or connect or disconnect the last-used device.
+Go to **Settings → Shortcuts → Per device → Add shortcut**. Select a device and press your key combination when recording starts. Use the same shortcut to connect or disconnect that device from any app. The **Shortcuts** tab also has **Toggle last device**, **Toggle blocking for all devices**, **Open menu**, and **Toggle Bluetooth**.
 
 Keyboard shortcuts work without Accessibility permission.
 
-### Sleep and wake
+### Sleep & Wake
 
 The **Sleep & Wake** tab in **Settings** has three independent options.
 
@@ -66,8 +68,8 @@ The number on the icon shows your connected devices. A warning appears for low b
 
 ## Updates and help
 
-- **Check for updates** in **Settings → General → Updates**, where you can also find the app version and build number. Builds with an update feed check automatically by default. Automatic installation is off by default, and you can turn it on in the same settings.
-- **Still stuck?** [Open an issue](https://github.com/DzmitryTarashkevich/BluetoothControl/issues) with your macOS version and what happened. You can export diagnostics from **Settings → General → Troubleshooting**.
+- **Check for Updates…** in **Settings → General → Updates**, where you can also find the app version and build number. Builds with an update feed check automatically by default. Automatic installation is off by default, and you can turn it on in the same settings.
+- **Still stuck?** [Open an issue](https://github.com/DzmitryTarashkevich/BluetoothControl/issues) with your macOS version and what happened. Use **Settings → General → Troubleshooting → Export Diagnostics…** to save a report.
 
 ## Development
 
