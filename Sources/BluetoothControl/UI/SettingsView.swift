@@ -32,7 +32,7 @@ struct GeneralTab: View {
 
     var body: some View {
         Form {
-            // App identity header — the real app icon, name, version, and one-line pitch,
+            // App identity header — the real app icon, name, and one-line pitch,
             // folded into General so there's no separate About tab.
             Section {
                 HStack(spacing: 14) {
@@ -42,14 +42,6 @@ struct GeneralTab: View {
                         .offset(x: 4)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Bluetooth Control").font(.title3.bold())
-                        Group {
-                            if let build {
-                                Text("Version \(version) (build \(build))")
-                            } else {
-                                Text("Version \(version)")
-                            }
-                        }
-                        .font(.callout).foregroundStyle(.secondary)
                         Text("Control your Bluetooth connections.")
                             .font(.callout).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -93,6 +85,16 @@ struct GeneralTab: View {
             }
 
             Section("Updates") {
+                HStack {
+                    Text("Version")
+                    Spacer()
+                    if let build {
+                        Text("\(version) (build \(build))")
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Text(version).foregroundStyle(.secondary)
+                    }
+                }
                 if let preferences = updates.preferences {
                     SettingsRow(title: "Automatically check for updates", symbol: "arrow.clockwise") {
                         Toggle("Automatically check for updates", isOn: Binding(

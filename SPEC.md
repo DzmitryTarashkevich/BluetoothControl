@@ -146,7 +146,7 @@ Automatic installation is off by default. Enable it in the update dialog or in G
 Ordinary updates then install quietly and relaunch the app once current Bluetooth actions
 have settled. An already prepared update can also install on quit. Significant version
 transitions still ask before installation. Turning off automatic checks also pauses
-automatic installation. General shows the version and build number so two installations
+automatic installation. General → Updates shows the version and build number so two installations
 with the same version can be distinguished. Updates shows a configuration message
 when a build has no feed URL or Sparkle public key.
 

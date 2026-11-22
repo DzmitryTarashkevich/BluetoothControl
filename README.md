@@ -66,7 +66,7 @@ The number on the icon shows your connected devices. A warning appears for low b
 
 ## Updates and help
 
-- **Check for updates** in **Settings → General → Updates**. Builds with an update feed check automatically by default. Automatic installation is off by default, and you can turn it on in the same settings.
+- **Check for updates** in **Settings → General → Updates**, where you can also find the app version and build number. Builds with an update feed check automatically by default. Automatic installation is off by default, and you can turn it on in the same settings.
 - **Still stuck?** [Open an issue](https://github.com/DzmitryTarashkevich/BluetoothControl/issues) with your macOS version and what happened. You can export diagnostics from **Settings → General → Troubleshooting**.
 
 ## Development
