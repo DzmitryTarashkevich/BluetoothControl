@@ -41,6 +41,27 @@ Self-signed certificates can be used for local builds and private test archives.
 
 `release.sh` stages a universal ZIP in `dist/` and prints its SHA-256 checksum.
 
+### Private preview
+
+Until the repository goes public, maintain one GitHub prerelease as a downloadable example.
+For every push that updates GitHub's `main`, choose the next versioned RC tag and update the
+README release links in the same update. Build the exact commit being pushed with
+`release.sh` and use a build number higher than the preceding preview. Use the pinned local
+signing identity for the self-signed channel and keep the ZIP and SHA-256 file with the release.
+
+```sh
+next_build=61                    # Set this above the preceding preview's build number.
+RELEASE_CHANNEL=self-signed RELEASE_PRERELEASE=1 \
+  SIGN_IDENTITY="$(cat release-signing-fingerprint)" BUILD_NUMBER="$next_build" sh release.sh
+```
+
+Tag the pushed commit and publish the preview. Download the attached ZIP from GitHub and
+verify its checksum, signatures, and both architectures before deleting superseded GitHub
+prereleases. Keep the old Git tags for source history. End the private preview workflow when
+preparing the first public release.
+
+### Public releases
+
 For a public release, activate Apple Developer Program membership and issue a
 Developer ID Application certificate. Create a separate Sparkle EdDSA key before the
 first release. After `swift package resolve`, use the Sparkle tools bundled with the

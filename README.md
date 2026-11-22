@@ -1,7 +1,7 @@
 <div align="center">
   <h1><sup><img src="Resources/AppIconArtwork.png" width="72" align="middle" alt="App icon"></sup> Bluetooth Control</h1>
   <p>A lightweight Bluetooth menu for macOS with advanced controls for auto-connect, keyboard shortcuts, and sleep and wake.</p>
-  <p><a href="https://github.com/DzmitryTarashkevich/BluetoothControl/releases/tag/v1.0-rc.3"><img src="docs/images/view-releases.png" width="172" alt="View latest release"></a></p>
+  <p><a href="https://github.com/DzmitryTarashkevich/BluetoothControl/releases/tag/v1.0-rc.4"><img src="docs/images/view-releases.png" width="172" alt="View latest release"></a></p>
   <p>
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/images/bluetooth-menu.png">
@@ -25,7 +25,7 @@
 
 ## Install
 
-1. Download the ZIP from the [latest release](https://github.com/DzmitryTarashkevich/BluetoothControl/releases/tag/v1.0-rc.3), unzip it, and move **Bluetooth Control.app** to **Applications**.
+1. Download the ZIP from the [latest release](https://github.com/DzmitryTarashkevich/BluetoothControl/releases/tag/v1.0-rc.4), unzip it, and move **Bluetooth Control.app** to **Applications**.
 2. Open the app and allow Bluetooth access.
 
 ## Using Bluetooth Control
@@ -71,7 +71,7 @@ The number on the icon shows your connected devices. A warning appears for low b
 
 ## Development
 
-[![Release candidate archive verified](https://img.shields.io/badge/RC%20archive%20verified-3d6a97?style=for-the-badge&logo=github&logoColor=white)](https://github.com/DzmitryTarashkevich/BluetoothControl/releases/tag/v1.0-rc.3)
+[![Release candidate archive verified](https://img.shields.io/badge/RC%20archive%20verified-3d6a97?style=for-the-badge&logo=github&logoColor=white)](https://github.com/DzmitryTarashkevich/BluetoothControl/releases/tag/v1.0-rc.4)
 
 With the macOS Command Line Tools installed, run `NO_INSTALL=1 sh build.sh` to build a local app bundle. See the [build and release guide](docs/BUILD.md) for signing, tests, and packaging, and the [product specification](SPEC.md) for detailed behavior.
 
