@@ -126,10 +126,11 @@ is empty; the panel then shows an **Open Privacy Settings** button and the tray 
 `!` badge). Both left- and right-click open the same panel. Its footer contains Quit and
 Settings. Hovering over or clicking Settings reveals App Settings (⌘,) and Bluetooth Settings (⌥⌘,)
 above the footer in the same panel. The commands collapse when the pointer leaves the
-settings area,
+settings area after a short delay,
 when the user clicks back into the device controls or navigates to a device with the keyboard,
 and when the panel closes. The settings commands use the same row
-highlight as the device list. The shortcuts work while the panel is open. Notifications
+highlight as the device list. The commands use a short SwiftUI slide and fade transition;
+Reduce Motion disables the transition. The shortcuts work while the panel is open. Notifications
 and launch-at-login are configured inside Settings, not separate footer toggles. If macOS
 needs approval for the login item, Settings says so and links to Login Items. Before registration, an unavailable login-item status does not display an error or disable
 the switch. An unsuccessful attempt to change registration reports the actual error.

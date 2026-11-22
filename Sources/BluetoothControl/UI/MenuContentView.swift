@@ -2,6 +2,7 @@ import SwiftUI
 import AppKit
 
 struct MenuContentView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject var state: AppState
     @ObservedObject private var settings: Settings
     let quit: () -> Void
@@ -28,10 +29,12 @@ struct MenuContentView: View {
             deviceControls
             if settingsMenuOpen {
                 settingsCommands
+                    .transition(reduceMotion ? .identity : .move(edge: .bottom).combined(with: .opacity))
             }
             footer
         }
         .frame(width: MenuLayout.panelWidth)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: settingsMenuOpen)
         .background(.clear)
         // The panel's background is a real NSVisualEffectView (system vibrancy); the
         // SwiftUI content stays transparent so that blur shows through. The hosting view's
@@ -265,7 +268,7 @@ struct MenuContentView: View {
                 else { settingsMenuOpen = true }
             } label: {
                 HStack(spacing: 5) {
-                    Label("Settings", systemImage: "gearshape")
+                    Text("Settings")
                     Image(systemName: settingsMenuOpen ? "chevron.up" : "chevron.down")
                         .font(.caption2.weight(.semibold))
                         .accessibilityHidden(true)
@@ -292,7 +295,7 @@ struct MenuContentView: View {
     private func scheduleSettingsClose() {
         settingsCloseTask?.cancel()
         settingsCloseTask = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(350))
+            try? await Task.sleep(for: .milliseconds(200))
             guard !Task.isCancelled, !settingsTriggerHovered, !settingsCommandsHovered else { return }
             settingsMenuOpen = false
         }
