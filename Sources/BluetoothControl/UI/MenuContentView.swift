@@ -27,10 +27,13 @@ struct MenuContentView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             deviceControls
-            if settingsMenuOpen {
-                settingsCommands
-                    .transition(reduceMotion ? .identity : .move(edge: .bottom).combined(with: .opacity))
+            VStack(spacing: 0) {
+                if settingsMenuOpen {
+                    settingsCommands
+                        .transition(reduceMotion ? .identity : .move(edge: .bottom).combined(with: .opacity))
+                }
             }
+            .clipped()
             footer
         }
         .frame(width: MenuLayout.panelWidth)
@@ -269,7 +272,7 @@ struct MenuContentView: View {
             } label: {
                 HStack(spacing: 5) {
                     Text("Settings")
-                    Image(systemName: settingsMenuOpen ? "chevron.up" : "chevron.down")
+                    Image(systemName: settingsMenuOpen ? "chevron.down" : "chevron.up")
                         .font(.caption2.weight(.semibold))
                         .accessibilityHidden(true)
                 }
