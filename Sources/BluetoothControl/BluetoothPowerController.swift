@@ -27,7 +27,7 @@ private enum PrivatePowerAPI {
 /// `.unknown`/`.resetting` are transient and ignored; `.unauthorized` updates authorization
 /// only and leaves the last known power state alone.
 @MainActor
-final class BluetoothPowerController: NSObject, CBCentralManagerDelegate {
+final class BluetoothPowerController: NSObject, CBCentralManagerDelegate, BluetoothPowerControlling {
     private(set) var isPoweredOn: Bool
     private(set) var authorization: CBManagerAuthorization = CBManager.authorization
 
@@ -86,12 +86,12 @@ final class BluetoothPowerController: NSObject, CBCentralManagerDelegate {
     private let powerOnWaiters = PowerOnWaiters()
 
     /// Each caller keeps its own cancellation and deadline while the adapter starts.
-    func powerOnAndWait(timeout: Duration = .seconds(8)) async -> Bool {
+    func powerOnAndWait() async -> Bool {
         guard !Task.isCancelled else { return false }
         if isPoweredOn { return true }
         guard canTogglePower else { return false }
         setPower(true)
-        return await powerOnWaiters.wait(timeout: timeout)
+        return await powerOnWaiters.wait(timeout: .seconds(8))
     }
 
     // CoreBluetooth invokes its delegate off the main thread; hop to the main actor

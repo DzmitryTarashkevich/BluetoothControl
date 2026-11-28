@@ -28,11 +28,44 @@ protocol BluetoothControlling: AnyObject {
     func forgetDisconnectObserver(address: String)
 }
 
+/// Manual device actions and observation used by the app and its menu.
+@MainActor
+protocol BluetoothDeviceControlling: BluetoothControlling {
+    var deviceConnected: ((String, String) -> Void)? { get set }
+    var deviceDisconnected: ((String) -> Void)? { get set }
+    var deviceNameChanged: (() -> Void)? { get set }
+    var batteryChanged: (() -> Void)? { get set }
+    var batteryReadAllowed: (String) -> Bool { get set }
+    func startObservingConnections()
+    func stopObservingConnections()
+    func bluetoothPoweredOff()
+    func manualConnect(address: String) async -> Bool
+    func manualDisconnect(address: String) async -> Bool
+}
+
+@MainActor
+protocol BluetoothPowerControlling: AnyObject {
+    var isPoweredOn: Bool { get }
+    var isAuthorized: Bool { get }
+    var canTogglePower: Bool { get }
+    var pendingPowerTarget: Bool? { get }
+    var changes: PassthroughSubject<Void, Never> { get }
+    func start()
+    func setPower(_ on: Bool)
+    func powerOnAndWait() async -> Bool
+}
+
 /// User-facing block/storm notifications (real: `Notifier`).
 @MainActor
 protocol BlockNotifying: AnyObject {
     func notifyBlocked(address: String, name: String, enabled: Bool)
     func notifyStorm(name: String, enabled: Bool)
+}
+
+@MainActor
+protocol AppNotifying: BlockNotifying {
+    var connectOnceRequests: PassthroughSubject<String, Never> { get }
+    func setUp()
 }
 
 /// Time source + delayed work, injectable so policy timing is testable.

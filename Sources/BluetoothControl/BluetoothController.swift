@@ -22,10 +22,10 @@ struct DisconnectNotificationIdentity: @unchecked Sendable {
 /// body directly on that queue trips Swift's executor check and crashes with
 /// SIGTRAP, so the hop is mandatory, not cosmetic.
 @MainActor
-final class BluetoothController: NSObject, BluetoothControlling {
+final class BluetoothController: NSObject, BluetoothDeviceControlling {
 
-    /// Receives connect events. Set by the owner before observing starts.
-    weak var coordinator: ConnectEventCoordinator?
+    var deviceConnected: ((String, String) -> Void)?
+    var deviceDisconnected: ((String) -> Void)?
     var batteryReadAllowed: (String) -> Bool = { _ in false } {
         didSet { batteryReader.isBLEAllowed = batteryReadAllowed }
     }
@@ -221,7 +221,7 @@ final class BluetoothController: NSObject, BluetoothControlling {
             if connectionProbe != nil { changesDuringProbe.insert(address) }
             logEvent(Log.connect, "CONNECT event — [\(diagnosticDeviceID(address))] "
                 + "connectedAtCallback=\(connectedAtCallback) transport=\(le ? "LE" : "classic")")
-            coordinator?.connectEventReceived(address: address, name: name)
+            deviceConnected?(address, name)
         }
     }
 
@@ -251,7 +251,7 @@ final class BluetoothController: NSObject, BluetoothControlling {
             connectionOverrides[address] = nil
             if connectionProbe != nil { changesDuringProbe.insert(address) }
             logEvent(Log.connect, "DISCONNECT event — [\(diagnosticDeviceID(address))]")
-            coordinator?.deviceDisconnected(address: address)
+            deviceDisconnected?(address)
         }
     }
 

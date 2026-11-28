@@ -3,17 +3,23 @@ import Foundation
 @testable import BluetoothControl
 
 @MainActor
-final class FakeController: BluetoothControlling {
+final class FakeController: BluetoothDeviceControlling {
     struct Device { var name: String; var connected: Bool }
 
     var devices: [String: Device] = [:]
     var disconnectSucceeds = true
+    var connectSucceeds = true
     var afterDisconnectRequest: (() async -> Void)?
     var probedConnectionStates: [String: Bool] = [:]
     var connectionProbeUnavailable = false
     private(set) var connectionChecks: [Set<String>] = []
     private(set) var forceDisconnectCalls: [String] = []
     private(set) var observed: Set<String> = []
+    var deviceConnected: ((String, String) -> Void)?
+    var deviceDisconnected: ((String) -> Void)?
+    var deviceNameChanged: (() -> Void)?
+    var batteryChanged: (() -> Void)?
+    var batteryReadAllowed: (String) -> Bool = { _ in false }
 
     func add(_ address: String, name: String = "Device", connected: Bool = false) {
         devices[address] = Device(name: name, connected: connected)
@@ -21,6 +27,17 @@ final class FakeController: BluetoothControlling {
 
     func setConnected(_ address: String, _ connected: Bool) {
         devices[address]?.connected = connected
+    }
+
+    func simulateConnection(_ address: String) {
+        guard let device = devices[address] else { return }
+        setConnected(address, true)
+        deviceConnected?(address, device.name)
+    }
+
+    func simulateDisconnect(_ address: String) {
+        setConnected(address, false)
+        deviceDisconnected?(address)
     }
 
     func enumeratePaired(includeBattery: Bool) -> [PairedDevice] {
@@ -53,12 +70,39 @@ final class FakeController: BluetoothControlling {
 
     func observeDisconnect(address: String) { observed.insert(address) }
     func forgetDisconnectObserver(address: String) { observed.remove(address) }
+
+    func startObservingConnections() {}
+    func stopObservingConnections() {}
+
+    func bluetoothPoweredOff() {
+        for address in Array(devices.keys) { setConnected(address, false) }
+        observed.removeAll()
+    }
+
+    func manualConnect(address: String) async -> Bool {
+        guard devices[address] != nil else { return false }
+        if isConnected(address) { return true }
+        guard connectSucceeds else { return false }
+        simulateConnection(address)
+        return true
+    }
+
+    func manualDisconnect(address: String) async -> Bool {
+        guard devices[address] != nil else { return false }
+        if !isConnected(address) { return true }
+        guard disconnectSucceeds else { return false }
+        simulateDisconnect(address)
+        return true
+    }
 }
 
 @MainActor
-final class FakeNotifier: BlockNotifying {
+final class FakeNotifier: AppNotifying {
     private(set) var blocked: [String] = []
     private(set) var storms: [String] = []
+    let connectOnceRequests = PassthroughSubject<String, Never>()
+
+    func setUp() {}
 
     func notifyBlocked(address: String, name: String, enabled: Bool) {
         if enabled { blocked.append(address) }
@@ -66,6 +110,28 @@ final class FakeNotifier: BlockNotifying {
 
     func notifyStorm(name: String, enabled: Bool) {
         if enabled { storms.append(name) }
+    }
+}
+
+@MainActor
+final class FakePowerController: BluetoothPowerControlling {
+    private(set) var isPoweredOn = true
+    let isAuthorized = true
+    let canTogglePower = true
+    let pendingPowerTarget: Bool? = nil
+    let changes = PassthroughSubject<Void, Never>()
+
+    func start() {}
+
+    func setPower(_ on: Bool) {
+        guard isPoweredOn != on else { return }
+        isPoweredOn = on
+        changes.send()
+    }
+
+    func powerOnAndWait() async -> Bool {
+        setPower(true)
+        return isPoweredOn
     }
 }
 

@@ -8,22 +8,21 @@ import SwiftUI
 /// object exists.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private let wakeObserver = WakeObserver()
-    private let blocklist = Blocklist()
-    private let settings = Settings()
-    private let notifier = Notifier()
-    private let usage = UsageTracker()
-    private let controller = BluetoothController()
-    private let power = BluetoothPowerController()
+    private let wakeObserver: WakeObserver
+    private let blocklist: Blocklist
+    private let settings: Settings
+    private let notifier: AppNotifying
+    private let controller: BluetoothDeviceControlling
+    private let power: BluetoothPowerControlling
     private lazy var sleepBluetooth = SleepBluetoothCoordinator { [weak self] on in
         guard let self else { return }
         if on && !self.power.isPoweredOn { self.hud.showBluetoothHUD(currentlyOn: false) }
         self.power.setPower(on)
     }
-    private let coordinator: ConnectEventCoordinator
-    private let appState: AppState
+    let coordinator: ConnectEventCoordinator
+    let appState: AppState
     private let hud: HUDCoordinator
-    private let hotKeyCenter = HotKeyCenter()
+    private lazy var hotKeyCenter = HotKeyCenter()
     private let updates = UpdateController()
     private let settingsWindow: SettingsWindowController
     private let host: NSHostingView<MenuContentView>
@@ -39,15 +38,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// the top edge stays put instead of the window growing/centering downward.
     private var panelTopLeft: NSPoint = .zero
     private var cancellables: Set<AnyCancellable> = []
+    private var wakeSubscriptions: Set<AnyCancellable> = []
 
-    override init() {
-        coordinator = ConnectEventCoordinator(controller: controller, blocklist: blocklist,
-                                              settings: settings, notifier: notifier, usage: usage)
-        let policy = coordinator
-        controller.batteryReadAllowed = { [weak policy] in policy?.permitsBatteryRead(address: $0) ?? false }
-        appState = AppState(controller: controller, blocklist: blocklist,
-                            coordinator: coordinator, settings: settings, usage: usage,
-                            power: power, notifier: notifier)
+    override convenience init() {
+        self.init(controller: BluetoothController(), power: BluetoothPowerController(),
+                  notifier: Notifier(), defaults: .standard, clock: SystemClock())
+    }
+
+    /// Assembles the same app and views with either macOS services or test substitutes.
+    init(controller: BluetoothDeviceControlling, power: BluetoothPowerControlling,
+         notifier: AppNotifying, defaults: UserDefaults, clock: AppClock,
+         wakeNotifications: NotificationCenter = NSWorkspace.shared.notificationCenter) {
+        self.controller = controller
+        self.power = power
+        self.notifier = notifier
+        wakeObserver = WakeObserver(notificationCenter: wakeNotifications, clock: clock)
+        blocklist = Blocklist(defaults: defaults)
+        settings = Settings(defaults: defaults)
+        let usage = UsageTracker(defaults: defaults)
+        let coordinator = ConnectEventCoordinator(controller: controller, blocklist: blocklist,
+                                                  settings: settings, notifier: notifier, usage: usage, clock: clock)
+        self.coordinator = coordinator
+        controller.batteryReadAllowed = { [weak coordinator] in coordinator?.permitsBatteryRead(address: $0) ?? false }
+        let appState = AppState(controller: controller, blocklist: blocklist,
+                                coordinator: coordinator, settings: settings, usage: usage,
+                                power: power, notifier: notifier, clock: clock)
+        self.appState = appState
         hud = HUDCoordinator(settings: settings)
         settingsWindow = SettingsWindowController(appState: appState, updates: updates)
         host = Self.makeHost(appState: appState)
@@ -57,7 +73,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let panel = self?.panel, panel.isVisible else { return nil }
             return panel.frame
         }
-        controller.coordinator = coordinator
+        controller.deviceConnected = { [weak coordinator] address, name in
+            coordinator?.connectEventReceived(address: address, name: name)
+        }
+        controller.deviceDisconnected = { [weak coordinator] address in
+            coordinator?.deviceDisconnected(address: address)
+        }
         controller.deviceNameChanged = { [weak appState] in appState?.refresh() }
     }
 
@@ -69,48 +90,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Don't disconnect devices that are already connected at launch (e.g. when we
         // start at login while headphones are in use). Their sessions are permitted until
         // they drop once; only then does the block apply to their next auto-connect.
-        for d in controller.enumeratePaired() where d.isConnected {
+        for d in controller.enumeratePaired(includeBattery: false) where d.isConnected {
             coordinator.permitCurrentSession(
                 address: d.address,
                 reason: blocklist.isBlocked(d.address) ? "connected at launch" : "not blocked")
         }
         controller.startObservingConnections()
 
-        wakeObserver.sleeps
-            .sink { [weak self] in
-                guard let self else { return }
-                logEvent(Log.core, "SLEEP notification — start, enabled=\(self.settings.disableBluetoothDuringSleep), powered=\(self.power.isPoweredOn)")
-                self.appState.captureSleepConnections()
-                logEvent(Log.core, "SLEEP notification — connection snapshot captured")
-                self.sleepBluetooth.sleep(enabled: self.settings.disableBluetoothDuringSleep,
-                                          poweredOn: self.power.isPoweredOn,
-                                          pendingPower: self.power.pendingPowerTarget,
-                                          canToggle: self.power.canTogglePower)
-                logEvent(Log.core, "SLEEP notification — power request finished")
-            }
-            .store(in: &cancellables)
-        wakeObserver.immediateWakes
-            .sink { [weak self] in
-                guard let self else { return }
-                logEvent(Log.core, "WAKE notification — restore request started")
-                self.appState.prepareWakeConnections()
-                self.sleepBluetooth.wake()
-                logEvent(Log.core, "WAKE notification — restore request finished")
-            }
-            .store(in: &cancellables)
-
-        wakeObserver.settledWakes
-            .sink { [weak self] in
-                guard let self else { return }
-                logEvent(Log.core, "WAKE — re-arming notifications and sweeping")
-                self.controller.stopObservingConnections()
-                self.controller.startObservingConnections()
-                if self.power.isPoweredOn { self.coordinator.sweepBlockedConnected(reason: "wake") }
-                self.appState.refresh()
-                self.appState.connectAfterWake()
-            }
-            .store(in: &cancellables)
-        wakeObserver.start()
+        startObservingSleepAndWake()
         startHousekeeping()
 
         subscribeToAppState()
@@ -142,8 +129,52 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hotKeyCenter.unregisterAll()
         controller.stopObservingConnections()
         appState.cancelWakeConnections()
-        wakeObserver.stop()
+        stopObservingSleepAndWake()
         EventLog.flush()
+    }
+
+    func startObservingSleepAndWake() {
+        guard wakeSubscriptions.isEmpty else { return }
+        wakeObserver.sleeps
+            .sink { [weak self] in
+                guard let self else { return }
+                logEvent(Log.core, "SLEEP notification — start, enabled=\(self.settings.disableBluetoothDuringSleep), powered=\(self.power.isPoweredOn)")
+                self.appState.captureSleepConnections()
+                logEvent(Log.core, "SLEEP notification — connection snapshot captured")
+                self.sleepBluetooth.sleep(enabled: self.settings.disableBluetoothDuringSleep,
+                                          poweredOn: self.power.isPoweredOn,
+                                          pendingPower: self.power.pendingPowerTarget,
+                                          canToggle: self.power.canTogglePower)
+                logEvent(Log.core, "SLEEP notification — power request finished")
+            }
+            .store(in: &wakeSubscriptions)
+        wakeObserver.immediateWakes
+            .sink { [weak self] in
+                guard let self else { return }
+                logEvent(Log.core, "WAKE notification — restore request started")
+                self.appState.prepareWakeConnections()
+                self.sleepBluetooth.wake()
+                logEvent(Log.core, "WAKE notification — restore request finished")
+            }
+            .store(in: &wakeSubscriptions)
+
+        wakeObserver.settledWakes
+            .sink { [weak self] in
+                guard let self else { return }
+                logEvent(Log.core, "WAKE — re-arming notifications and sweeping")
+                self.controller.stopObservingConnections()
+                self.controller.startObservingConnections()
+                if self.power.isPoweredOn { self.coordinator.sweepBlockedConnected(reason: "wake") }
+                self.appState.refresh()
+                self.appState.connectAfterWake()
+            }
+            .store(in: &wakeSubscriptions)
+        wakeObserver.start()
+    }
+
+    func stopObservingSleepAndWake() {
+        wakeObserver.stop()
+        wakeSubscriptions.removeAll()
     }
 
     // MARK: - AppState subscriptions
@@ -368,26 +399,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func setUpStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        statusItem = item
         if let button = item.button {
             button.action = #selector(statusItemClicked(_:))
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
             button.target = self
+            bindTray(to: button).store(in: &cancellables)
         }
-        statusItem = item
+    }
+
+    func bindTray(to button: NSButton) -> AnyCancellable {
         let inputs = Publishers.CombineLatest4(
             appState.$trayState, appState.$devices, settings.$dynamicTrayIcon, appState.$recentlyBlockedDevice)
-        inputs.map { input -> TrayPresentation in
+        return inputs
+            .map { input -> TrayPresentation in
                 let (state, devices, dynamic, blockedDevice) = input
                 let connected: [BTDevice] = devices.filter { $0.isConnected }
                 return TrayPresentation(state: state, connectedCount: connected.count, dynamic: dynamic,
                                         names: state.affectedDevices(in: connected, lastBlockedName: blockedDevice?.name))
             }
             .removeDuplicates()
-            .sink { [weak self] presentation in
-                self?.updateTrayIcon(presentation.state, connectedCount: presentation.connectedCount,
-                                     dynamic: presentation.dynamic, affectedDevices: presentation.names)
+            .sink { [weak button] presentation in
+                guard let button else { return }
+                Self.updateTrayIcon(on: button, state: presentation.state, connectedCount: presentation.connectedCount,
+                                    dynamic: presentation.dynamic, affectedDevices: presentation.names)
             }
-            .store(in: &cancellables)
     }
 
     private struct TrayPresentation: Equatable {
@@ -462,8 +498,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Menu-bar icon for the current state (see `TrayIcon`); template-rendered so it
     /// adapts to light/dark menu bars.
-    private func updateTrayIcon(_ state: TrayState, connectedCount: Int, dynamic: Bool, affectedDevices: [String]) {
-        guard let button = statusItem?.button else { return }
+    private static func updateTrayIcon(on button: NSButton, state: TrayState, connectedCount: Int,
+                                       dynamic: Bool, affectedDevices: [String]) {
         let label = dynamic
             ? state.accessibilityDescription(connectedCount: connectedCount, affectedDevices: affectedDevices)
             : "Bluetooth Control"

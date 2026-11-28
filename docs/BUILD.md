@@ -118,10 +118,24 @@ log show --last 1d --style compact --predicate 'subsystem == "io.github.dzmitryt
 log show --last 1d --style compact --predicate 'process == "bluetoothd" AND eventMessage CONTAINS "<AA:BB:CC:DD:EE:FF>" AND eventMessage CONTAINS "ACL"'
 ```
 
-## Unit tests
+## Test and verify
+
+Use the [verification checklist](../VERIFY.md) for the installed app and Bluetooth hardware.
+The automated tests cover connection policy, shortcuts, settings, device classification, and more.
+
+### Unit tests with Command Line Tools
+
+On Command Line Tools 6.4, use the installed macOS 26.5 SDK with the Testing framework
+and macro plugin paths below. This works around framework and plugin discovery issues in
+the test runner. The separate scratch directory keeps these builds apart from regular builds.
+`BTGATE_LOGFILE` keeps simulated Bluetooth events out of the running app's diagnostic log.
+Run from an active macOS desktop. The pop-up tests wait for real AppKit animations
+and can fail if the display goes to sleep. `caffeinate -di` keeps the display awake
+while the tests run.
 
 ```sh
-SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk swift test \
+BTGATE_LOGFILE="$PWD/.build/native-tests/events.log" \
+  SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk caffeinate -di swift test \
   --build-system native --scratch-path .build/native-tests \
   -Xswiftc -F -Xswiftc /Library/Developer/CommandLineTools/Library/Developer/Frameworks \
   -Xlinker -rpath -Xlinker /Library/Developer/CommandLineTools/Library/Developer/Frameworks \
@@ -129,11 +143,30 @@ SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk swift test \
   -Xswiftc /Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing/libTestingMacros.dylib
 ```
 
-This command works around the current Command Line Tools framework/plugin discovery and
-AppKit test-runner issues. The separate scratch directory avoids caches left by a project
-rename. Recheck this workaround when updating the toolchain. Tests cover the
-enforcement policy with a fake Bluetooth controller and a manual clock, plus hotkey
-masking, device classification and settings persistence.
+If the macOS 27 SDK cannot find `SwiftUIMacros`, use the 26.5 SDK for app builds too:
+
+```sh
+SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk sh build.sh
+```
+
+SwiftPM marks `--build-system native` as deprecated. Recheck these workarounds when
+updating the toolchain.
+
+### Bluetooth scenarios without hardware
+
+The integration tests assemble the app through the same `AppDelegate` initializer
+used at launch, with isolated settings, the shared test Bluetooth controller, test
+power and notification services, and a manual clock. Append a filter to the test
+command above to run a single scenario:
+
+- `--filter ConnectOnceIntegrationTests` checks the device state used by the menu
+  and the native button's tray presentation after **Connect once**.
+- `--filter WakeIntegrationTests` posts simulated sleep and wake notifications. It
+  checks that global blocking preserves an eligible connection made before the
+  delayed wake check, blocks other devices, and applies again after that connection ends.
+
+The manual checks in [VERIFY.md](../VERIFY.md) cover macOS notification delivery,
+system sleep, and physical Bluetooth behavior.
 
 ## Structure
 

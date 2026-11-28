@@ -57,11 +57,12 @@ final class AppState: ObservableObject {
 
     let settings: Settings   // observed directly by the views
 
-    private let controller: BluetoothController
+    private let controller: BluetoothDeviceControlling
     private let blocklist: Blocklist
     private let coordinator: ConnectEventCoordinator
     private let usage: UsageTracker
-    private let power: BluetoothPowerController
+    private let power: BluetoothPowerControlling
+    private let clock: AppClock
     private var cancellables: Set<AnyCancellable> = []
     private var refreshTimer: Timer?
     private let deviceOperations = DeviceOperationRunner()
@@ -72,17 +73,18 @@ final class AppState: ObservableObject {
     private var wakeNoticeTask: Task<Void, Never>?
 
 
-    private var blockedBadgeTask: Task<Void, Never>?
+    private var blockedBadgeExpiry: AnyCancellable?
 
-    init(controller: BluetoothController, blocklist: Blocklist,
+    init(controller: BluetoothDeviceControlling, blocklist: Blocklist,
          coordinator: ConnectEventCoordinator, settings: Settings, usage: UsageTracker,
-         power: BluetoothPowerController, notifier: Notifier) {
+         power: BluetoothPowerControlling, notifier: AppNotifying, clock: AppClock) {
         self.controller = controller
         self.blocklist = blocklist
         self.coordinator = coordinator
         self.settings = settings
         self.usage = usage
         self.power = power
+        self.clock = clock
         self.loginItemStatus = LoginItem.status
         self.bluetoothPoweredOn = power.isPoweredOn
         self.bluetoothAuthorized = power.isAuthorized
@@ -205,17 +207,13 @@ final class AppState: ObservableObject {
     /// A blocked auto-connect was disconnected: show the transient tray badge.
     private func noteBlocked(address: String, name: String?) {
         recentlyBlockedDevice = BlockedDevice(address: address, name: name)
-        blockedBadgeTask?.cancel()
-        blockedBadgeTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(8))
-            guard !Task.isCancelled else { return }
+        blockedBadgeExpiry = clock.schedule(after: 8) { [weak self] in
             self?.clearBlockedBadge()
         }
     }
 
     private func clearBlockedBadge() {
-        blockedBadgeTask?.cancel()
-        blockedBadgeTask = nil
+        blockedBadgeExpiry = nil
         recentlyBlockedDevice = nil
     }
 
@@ -365,7 +363,7 @@ final class AppState: ObservableObject {
     private func performConnection(address: String, manual: Bool, wakeAllowance: UUID? = nil,
                                    eligible: () -> Bool = { true }) async {
         guard !Task.isCancelled, eligible(), power.isAuthorized,
-              let device = controller.enumeratePaired().first(where: { $0.address == address }) else { return }
+              let device = controller.enumeratePaired(includeBattery: false).first(where: { $0.address == address }) else { return }
         let alreadyConnected = power.isPoweredOn && device.isConnected
         if !manual, alreadyConnected, wakeAllowance == nil { return }
         var wakeProgressID: UUID?
@@ -421,7 +419,7 @@ final class AppState: ObservableObject {
         cancelWakeConnections()
         let addr = device.address
         coordinator.clearManualGrace(address: addr)
-        runBusy(addr) { await self.controller.manualDisconnect(address: addr) } completion: {
+        runBusy(addr) { _ = await self.controller.manualDisconnect(address: addr) } completion: {
             let success = self.devices.first(where: { $0.address == addr })?.isConnected == false
             self.actionCompleted.send((addr, success, nil))
         }

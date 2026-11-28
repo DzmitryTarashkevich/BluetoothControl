@@ -4,7 +4,7 @@ import UserNotifications
 
 /// User-facing notifications, including a one-time connect action for blocked devices.
 @MainActor
-final class Notifier: NSObject, UNUserNotificationCenterDelegate, BlockNotifying {
+final class Notifier: NSObject, UNUserNotificationCenterDelegate, AppNotifying {
     let connectOnceRequests = PassthroughSubject<String, Never>()
 
     private let center = UNUserNotificationCenter.current()
