@@ -40,6 +40,29 @@ struct SettingsTests {
         #expect(opened == ["app", "bluetooth"])
     }
 
+    @Test func pairDeviceShortcutUsesPhysicalCommandN() throws {
+        let panel = DropdownPanel()
+        var requests = 0
+        panel.onPairDevice = { requests += 1 }
+        let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero,
+            modifierFlags: [.command, .capsLock, .function], timestamp: 0,
+            windowNumber: 0, context: nil, characters: "Т", charactersIgnoringModifiers: "т",
+            isARepeat: false, keyCode: 0x2D))
+        #expect(panel.performKeyEquivalent(with: event))
+        #expect(requests == 1)
+    }
+
+    @Test func pairingListHidesStoredPairsButKeepsNewAndInProgressDevices() {
+        let rows: [[String: Any]] = [
+            ["groupTitle": "Devices"],
+            ["paired": true],
+            ["paired": false],
+            ["paired": true, "pairing": true],
+            ["paired": true, "connected": true]
+        ]
+        #expect(PairingDeviceList.rowsToHide(in: rows) == IndexSet([1, 4]))
+    }
+
     @Test func globalManualAndWakeExceptionDefaultOffAndPersist() {
         let defaults = makeDefaults()
         let settings = Settings(defaults: defaults)

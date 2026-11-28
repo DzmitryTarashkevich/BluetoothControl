@@ -1,5 +1,7 @@
 import AppKit
+import BluetoothPairingUI
 import Combine
+import IOBluetoothUI
 import SwiftUI
 
 /// App shell: builds the object graph, owns the status item / dropdown panel / Settings
@@ -29,6 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let panel: DropdownPanel
 
     private var statusItem: NSStatusItem?
+    private var pairingPanelOpen = false
     private var clickMonitor: Any?
     /// True only while a recorder field is actively capturing a keystroke; global hotkeys
     /// are suspended during this window so the recorder can capture any combo.
@@ -104,6 +107,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         setUpHotKeys()
         setUpStatusItem()
         panel.delegate = self
+        panel.onPairDevice = { [weak self] in self?.appState.pairDevice() }
         panel.onOpenSettings = { [weak self] in self?.appState.openSettings() }
         panel.onOpenBluetoothSettings = { [weak self] in self?.appState.openBluetoothSettings() }
         panel.onCancel = { [weak self] in self?.closePanel() }
@@ -185,6 +189,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 guard let self else { return }
                 self.closePanel()
                 switch command {
+                case .pairDevice:
+                    self.requestPairingPanel()
                 case .openSettings:
                     self.settingsWindow.show()
                 case .openBluetoothSettings:
@@ -257,6 +263,84 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
             }
             .store(in: &cancellables)
+    }
+
+    private func requestPairingPanel() {
+        guard !pairingPanelOpen, power.isAuthorized, power.isPoweredOn else { return }
+        pairingPanelOpen = true
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = true
+        configuration.addsToRecentItems = false
+        configuration.allowsRunningApplicationSubstitution = false
+        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration) { [weak self] app, error in
+            let reopened = app?.processIdentifier == ProcessInfo.processInfo.processIdentifier && error == nil
+            // The system picker's discovery callbacks need a modal loop outside the main dispatch queue.
+            RunLoop.main.perform { [weak self] in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    defer { self.pairingPanelOpen = false }
+                    guard reopened else {
+                        self.showPairingUnavailable()
+                        return
+                    }
+                    guard self.power.isAuthorized, self.power.isPoweredOn else { return }
+                    self.showPairingPanel()
+                }
+            }
+        }
+    }
+
+    private func showPairingPanel() {
+        coordinator.beginPairing()
+        let outcome = runPairingPanel()
+        coordinator.finishPairing(pairedAddress: outcome.address, systemReportedSuccess: outcome.succeeded)
+        appState.refresh()
+        if !outcome.succeeded && !outcome.cancelled {
+            showPairingUnavailable()
+        }
+    }
+
+    private func runPairingPanel(restartOnActivation: Bool = true) -> (succeeded: Bool, cancelled: Bool, address: String?) {
+        guard let pairing = CreateBluetoothPairingPanel() else {
+            logEvent(Log.core, "PAIRING controller unavailable")
+            return (false, false, nil)
+        }
+        let window = pairing.window
+        if let window { PairingDeviceList.giveDeviceListMoreRoom(in: window) }
+        let deviceList = PairingDeviceList.hidePairedDevices(in: window?.contentView)
+        NSApp.activate()
+        // macOS may grant an accessory app focus after its window appears. Apple's picker
+        // can skip discovery if it receives the adapter state before that activation.
+        var activatedWhileOpen = false
+        let activation = restartOnActivation && !NSApp.isActive
+            ? NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification, object: NSApp)
+                .prefix(1).sink { [weak pairing] _ in
+                    guard let window = pairing?.window, NSApp.modalWindow === window else { return }
+                    activatedWhileOpen = true
+                    NSApp.stopModal(withCode: .abort)
+                }
+            : nil
+        logEvent(Log.core, "PAIRING opened — active=\(NSApp.isActive) filtered=\(deviceList != nil)")
+        let result = withExtendedLifetime((deviceList, activation)) { pairing.runModal() }
+        let succeeded = result == kIOBluetoothUISuccess
+        let device = succeeded ? pairing.getResults()?.first as? IOBluetoothDevice : nil
+        // The controller may return success even when we stopped the modal for activation.
+        if activatedWhileOpen, device == nil {
+            logEvent(Log.core, "PAIRING restarting after activation")
+            pairing.window?.orderOut(nil)
+            return runPairingPanel(restartOnActivation: false)
+        }
+        logEvent(Log.core, "PAIRING closed — result=\(result) success=\(succeeded) returnedDevice=\(device != nil)")
+        return (succeeded, result == kIOBluetoothUIUserCanceledErr, device?.addressString)
+    }
+
+    private func showPairingUnavailable() {
+        let alert = NSAlert()
+        alert.messageText = "Couldn’t open Bluetooth pairing"
+        alert.addButton(withTitle: "Bluetooth Settings…")
+        alert.addButton(withTitle: "Cancel")
+        NSApp.activate()
+        if alert.runModal() == .alertFirstButtonReturn { appState.openBluetoothSettings() }
     }
 
     private func openSystemSettings(_ url: String) {
@@ -632,6 +716,7 @@ final class DropdownPanel: NSPanel {
     /// Open the app's settings — wired by AppDelegate, mirrors the footer gear button.
     var onOpenSettings: (() -> Void)?
     var onOpenBluetoothSettings: (() -> Void)?
+    var onPairDevice: (() -> Void)?
 
     /// Close the panel — wired by AppDelegate, invoked on Esc.
     var onCancel: (() -> Void)?
@@ -643,8 +728,7 @@ final class DropdownPanel: NSPanel {
     }
 
     /// The panel is key without the app being active, so the main menu's key equivalents
-    /// don't reach it. Match ⌘Q / ⌘, by physical keyCode (kVK_ANSI_Q 0x0C, kVK_ANSI_Comma
-    /// 0x2B) so they work in any keyboard layout (a Russian layout yields "й" for Q).
+    /// don't reach it. Match the shortcuts by physical key code so they work in any layout.
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         let modifiers = event.modifierFlags.intersection(KeyCombo.relevantModifiers)
         if modifiers == [.command, .option], event.keyCode == 0x2B {
@@ -655,6 +739,7 @@ final class DropdownPanel: NSPanel {
             switch event.keyCode {
             case 0x0C: NSApp.terminate(nil); return true
             case 0x2B: onOpenSettings?(); return true
+            case 0x2D: onPairDevice?(); return true
             default: break
             }
         }

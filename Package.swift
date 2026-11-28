@@ -10,7 +10,7 @@ let package = Package(
     targets: [
         .executableTarget(
             name: "BluetoothControl",
-            dependencies: [.product(name: "Sparkle", package: "Sparkle")],
+            dependencies: ["BluetoothPairingUI", .product(name: "Sparkle", package: "Sparkle")],
             path: "Sources/BluetoothControl",
             // Embed Info.plist into __TEXT,__info_plist so NSBluetoothAlwaysUsageDescription
             // travels with the binary (TCC reads it reliably; avoids the privacy-violation
@@ -25,6 +25,10 @@ let package = Package(
                     "-Xlinker", "@executable_path/../Frameworks",
                 ])
             ]
+        ),
+        .target(
+            name: "BluetoothPairingUI",
+            linkerSettings: [.linkedFramework("IOBluetoothUI")]
         ),
         .executableTarget(
             name: "BatteryProbe",

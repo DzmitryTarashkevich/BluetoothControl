@@ -58,6 +58,90 @@ struct ConnectEventCoordinatorTests {
         #expect(!controller.isConnected(addr))
     }
 
+    @Test func pairingKeepsOnlyTheSelectedNewDevicesFirstConnection() async {
+        let selected = "01-02-03-04-05-06"
+        let unrelated = "11-12-13-14-15-16"
+        settings.manualOnlyForAll = true
+        coordinator.beginPairing()
+        await autoConnect()
+        #expect(controller.forceDisconnectCalls == [addr])
+
+        controller.add(selected, name: "Selected", connected: true)
+        controller.add(unrelated, name: "Unrelated", connected: true)
+        coordinator.connectEventReceived(address: selected, name: "Selected")
+        coordinator.sweepBlockedConnected(reason: "periodic")
+        await coordinator.waitForPendingDisconnects()
+        #expect(controller.forceDisconnectCalls == [addr])
+        #expect(!coordinator.isPermitted(selected))
+
+        coordinator.finishPairing(pairedAddress: selected)
+        await coordinator.waitForPendingDisconnects()
+        #expect(controller.isConnected(selected))
+        #expect(coordinator.isPermitted(selected))
+        #expect(controller.forceDisconnectCalls == [addr, unrelated])
+
+        coordinator.deviceDisconnected(address: selected)
+        coordinator.connectEventReceived(address: selected, name: "Selected")
+        await coordinator.waitForPendingDisconnects()
+        #expect(controller.forceDisconnectCalls == [addr, unrelated, selected])
+    }
+
+    @Test func successfulPairingWithoutAResultAllowsTheOnlyNewPair() async {
+        let selected = "01-02-03-04-05-06"
+        settings.manualOnlyForAll = true
+        coordinator.beginPairing()
+        controller.add(selected, name: "Selected")
+
+        // macOS returned success without a device. Its connection can arrive after the window closes.
+        coordinator.finishPairing(pairedAddress: nil, systemReportedSuccess: true)
+        controller.setConnected(selected, true)
+        coordinator.connectEventReceived(address: selected, name: "Selected")
+        await coordinator.waitForPendingDisconnects()
+        #expect(coordinator.isPermitted(selected))
+        #expect(controller.forceDisconnectCalls.isEmpty)
+
+        coordinator.deviceDisconnected(address: selected)
+        coordinator.connectEventReceived(address: selected, name: "Selected")
+        await coordinator.waitForPendingDisconnects()
+        #expect(controller.forceDisconnectCalls == [selected])
+    }
+
+    @Test func pairingResultForASavedDevicePreservesItsBlock() async {
+        coordinator.beginPairing()
+        coordinator.finishPairing(pairedAddress: addr, systemReportedSuccess: true)
+        await autoConnect()
+        #expect(controller.forceDisconnectCalls == [addr])
+    }
+
+    @Test func successfulPairingWithoutAResultDoesNotGuessBetweenNewPairs() async {
+        let first = "01-02-03-04-05-06"
+        let second = "11-12-13-14-15-16"
+        settings.manualOnlyForAll = true
+        coordinator.beginPairing()
+        controller.add(first, connected: true)
+        controller.add(second, connected: true)
+        coordinator.connectEventReceived(address: first, name: "First")
+        coordinator.connectEventReceived(address: second, name: "Second")
+
+        coordinator.finishPairing(pairedAddress: nil, systemReportedSuccess: true)
+        await coordinator.waitForPendingDisconnects()
+        #expect(Set(controller.forceDisconnectCalls) == Set([first, second]))
+    }
+
+    @Test func cancellingPairingRestoresBlockingForDeferredConnectionEvents() async {
+        let nearby = "01-02-03-04-05-06"
+        settings.manualOnlyForAll = true
+        coordinator.beginPairing()
+        controller.add(nearby, name: "Nearby", connected: true)
+        coordinator.connectEventReceived(address: nearby, name: "Nearby")
+        await coordinator.waitForPendingDisconnects()
+        #expect(controller.forceDisconnectCalls.isEmpty)
+
+        coordinator.finishPairing(pairedAddress: nil)
+        await coordinator.waitForPendingDisconnects()
+        #expect(controller.forceDisconnectCalls == [nearby])
+    }
+
     /// The device (re)connects and IOBluetooth reports it.
     func autoConnect() async {
         controller.setConnected(addr, true)

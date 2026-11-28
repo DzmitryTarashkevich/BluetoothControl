@@ -64,6 +64,27 @@ func rowShift(for image: NSBitmapImageRep, path: String) throws -> Int {
     return shift
 }
 
+func validateIconColor(_ image: NSBitmapImageRep, path: String) throws {
+    let expected = path.hasSuffix("-dark.png") ? 0xD6 : 0x79
+    for y in 0..<image.pixelsHigh {
+        for x in 0..<image.pixelsWide {
+            guard let pixel = image.colorAt(x: x, y: y), pixel.alphaComponent > 0.1 else { continue }
+            guard let color = pixel.usingColorSpace(.sRGB) else {
+                throw AlignmentError("Could not read the icon color in sRGB at \(path).")
+            }
+            // Compare the visible contribution to allow for rounding at antialiased edges.
+            let channels = [color.redComponent, color.greenComponent, color.blueComponent]
+            let matchesPalette = channels.allSatisfy {
+                abs($0 * 255 - CGFloat(expected)) * color.alphaComponent <= 2
+            }
+            guard matchesPalette else {
+                let hex = String(format: "#%02X%02X%02X", expected, expected, expected)
+                throw AlignmentError("\(path) uses a different icon color. Export with \(hex) in sRGB.")
+            }
+        }
+    }
+}
+
 func pngChunks(_ data: Data, named name: String) -> Range<Int>? {
     let chunkType = Array(name.utf8)
     var result: Range<Int>?
@@ -108,6 +129,7 @@ func alignIcons(write: Bool) throws {
             throw AlignmentError("Expected a PNG with transparency at \(path).")
         }
         let shift = try rowShift(for: image, path: path)
+        try validateIconColor(image, path: path)
         guard shift != 0 else { continue }
         guard write else { throw AlignmentError("\(path) needs a \(shift)-row adjustment. Run with --write.") }
 

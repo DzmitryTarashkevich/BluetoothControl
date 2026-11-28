@@ -35,7 +35,7 @@ final class AppState: ObservableObject {
     /// in MenuContentView — otherwise the focused-row pill could persist into a mouse-open.
     @Published private(set) var clearHighlightRequest = 0
 
-    enum Command { case openSettings, openBluetoothSettings, openPrivacySettings }
+    enum Command { case pairDevice, openSettings, openBluetoothSettings, openPrivacySettings }
 
     struct BlockedDevice {
         let address: String
@@ -44,7 +44,7 @@ final class AppState: ObservableObject {
 
     /// UI-originated requests the app shell (AppDelegate) carries out.
     let commands = PassthroughSubject<Command, Never>()
-    /// Requests a panel size refresh after the settings disclosure changes.
+    /// Requests a panel size refresh after the More disclosure changes.
     let menuLayoutChanged = PassthroughSubject<Void, Never>()
     /// A connect/disconnect finished. Wake operations identify the specific pop-up they started.
     let actionCompleted = PassthroughSubject<(address: String, success: Bool, wakeID: UUID?), Never>()
@@ -139,6 +139,11 @@ final class AppState: ObservableObject {
     }
 
     func openSettings() { commands.send(.openSettings) }
+    var canPairDevice: Bool { bluetoothAuthorized && bluetoothPoweredOn }
+
+    func pairDevice() {
+        if canPairDevice { commands.send(.pairDevice) }
+    }
     func openBluetoothSettings() { commands.send(.openBluetoothSettings) }
     func openPrivacySettings() { commands.send(.openPrivacySettings) }
 

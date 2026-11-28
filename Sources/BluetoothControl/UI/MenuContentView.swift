@@ -2,16 +2,19 @@ import SwiftUI
 import AppKit
 
 struct MenuContentView: View {
+    private static let bluetoothSettingsIcon = Bundle.main.image(forResource: "btSettingsTemplate")
+        .map { Image(nsImage: $0) } ?? Image(systemName: "antenna.radiowaves.left.and.right")
+
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject var state: AppState
     @ObservedObject private var settings: Settings
     let quit: () -> Void
     @State private var quitHovering = false
-    @State private var settingsMenuOpen = false
-    @State private var settingsTriggerHovered = false
-    @State private var settingsCommandsHovered = false
-    @State private var settingsOpenTask: Task<Void, Never>?
-    @State private var settingsCloseTask: Task<Void, Never>?
+    @State private var moreMenuOpen = false
+    @State private var moreTriggerHovered = false
+    @State private var moreCommandsHovered = false
+    @State private var moreOpenTask: Task<Void, Never>?
+    @State private var moreCloseTask: Task<Void, Never>?
     // The keyboard-highlighted device (drives the pill + ↑/↓/Return). This is a plain @State
     // we fully control — NOT @FocusState — because @FocusState in a reused NSHostingView keeps
     // syncing to AppKit's first responder and the highlight wouldn't clear on a later open.
@@ -29,8 +32,8 @@ struct MenuContentView: View {
         VStack(alignment: .leading, spacing: 0) {
             deviceControls
             VStack(spacing: 0) {
-                if settingsMenuOpen {
-                    settingsCommands
+                if moreMenuOpen {
+                    moreCommands
                         .transition(reduceMotion ? .identity : .move(edge: .bottom).combined(with: .opacity))
                 }
             }
@@ -38,7 +41,7 @@ struct MenuContentView: View {
             footer
         }
         .frame(width: MenuLayout.panelWidth)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: settingsMenuOpen)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: moreMenuOpen)
         .background(.clear)
         // The panel's background is a real NSVisualEffectView (system vibrancy); the
         // SwiftUI content stays transparent so that blur shows through. The hosting view's
@@ -51,8 +54,8 @@ struct MenuContentView: View {
         .onKeyPress(.downArrow) { moveHighlight(1); return .handled }
         .onKeyPress(.return) {
             if let addr = highlightedDevice, let d = state.devices.first(where: { $0.address == addr }) {
-                settingsOpenTask?.cancel()
-                settingsMenuOpen = false
+                moreOpenTask?.cancel()
+                moreMenuOpen = false
                 state.toggle(d)
                 return .handled
             }
@@ -61,24 +64,24 @@ struct MenuContentView: View {
         // Esc-to-close is handled by the panel's cancelOperation (works even when no SwiftUI
         // control has focus); see DropdownPanel.
         .onChange(of: state.keyboardFocusRequest) { highlightFirstDevice() }
-        .onChange(of: settingsMenuOpen) { state.menuLayoutChanged.send() }
+        .onChange(of: moreMenuOpen) { state.menuLayoutChanged.send() }
         // Clear the highlight when asked (menu close + every open) so the pill never persists
         // into a later (e.g. mouse) open. Driving a plain @State makes this reliably stick.
         .onChange(of: state.clearHighlightRequest) {
             highlightedDevice = nil
             keyboardFocus = nil
-            settingsMenuOpen = false
-            settingsOpenTask?.cancel()
-            settingsCloseTask?.cancel()
-            settingsTriggerHovered = false
-            settingsCommandsHovered = false
+            moreMenuOpen = false
+            moreOpenTask?.cancel()
+            moreCloseTask?.cancel()
+            moreTriggerHovered = false
+            moreCommandsHovered = false
         }
         // Keep the real keyboard focus in sync with our highlight so key presses land.
         .onChange(of: highlightedDevice) { keyboardFocus = highlightedDevice }
         .onChange(of: keyboardFocus) {
             if keyboardFocus != nil {
-                settingsOpenTask?.cancel()
-                settingsMenuOpen = false
+                moreOpenTask?.cancel()
+                moreMenuOpen = false
             }
         }
     }
@@ -105,17 +108,22 @@ struct MenuContentView: View {
         .contentShape(Rectangle())
         // Close the disclosure while allowing the tapped device control to act as usual.
         .simultaneousGesture(TapGesture().onEnded {
-            settingsOpenTask?.cancel()
-            settingsMenuOpen = false
+            moreOpenTask?.cancel()
+            moreMenuOpen = false
         },
-                             including: settingsMenuOpen ? .all : .subviews)
+                             including: moreMenuOpen ? .all : .subviews)
     }
 
-    private var settingsCommands: some View {
+    private var moreCommands: some View {
         VStack(spacing: 1) {
-            SettingsMenuRow(title: "App Settings…", shortcut: settings.showShortcutsInMenu ? "⌘," : nil,
+            MoreMenuRow(title: "Pair Device…", icon: Image(systemName: "plus"),
+                        shortcut: settings.showShortcutsInMenu ? "⌘N" : nil, action: state.pairDevice)
+                .disabled(!state.canPairDevice)
+            MoreMenuRow(title: "App Settings…", icon: Image(systemName: "gearshape"),
+                        shortcut: settings.showShortcutsInMenu ? "⌘," : nil,
                             action: state.openSettings)
-            SettingsMenuRow(title: "Bluetooth Settings…", shortcut: settings.showShortcutsInMenu ? "⌥⌘," : nil,
+            MoreMenuRow(title: "Bluetooth Settings…", icon: Self.bluetoothSettingsIcon,
+                        shortcut: settings.showShortcutsInMenu ? "⌥⌘," : nil,
                             action: state.openBluetoothSettings)
             Divider().padding(.horizontal, MenuLayout.contentInset)
         }
@@ -123,19 +131,19 @@ struct MenuContentView: View {
         .fixedSize(horizontal: false, vertical: true)
         .contentShape(Rectangle())
         .onHover { hovering in
-            settingsCommandsHovered = hovering
-            if hovering { settingsCloseTask?.cancel() }
-            else { scheduleSettingsClose() }
+            moreCommandsHovered = hovering
+            if hovering { moreCloseTask?.cancel() }
+            else { scheduleMoreClose() }
         }
     }
 
     /// Move the highlight up/down the device list, clamping at the ends. Starts from the
     /// connected/first device if nothing is highlighted yet.
     private func moveHighlight(_ delta: Int) {
-        settingsOpenTask?.cancel()
+        moreOpenTask?.cancel()
         let devices = state.devices
         guard !devices.isEmpty else { return }
-        settingsMenuOpen = false
+        moreMenuOpen = false
         let current = highlightedDevice.flatMap { addr in devices.firstIndex { $0.address == addr } }
         let next = current.map { max(0, min(devices.count - 1, $0 + delta)) }
             ?? (delta > 0 ? 0 : devices.count - 1)
@@ -218,7 +226,7 @@ struct MenuContentView: View {
     @ViewBuilder
     private var deviceList: some View {
         if state.devices.isEmpty {
-            Text("No paired devices.\nPair a device in Bluetooth Settings.")
+            Text("No paired devices")
                 .font(.caption).foregroundStyle(.secondary)
                 .padding(12)
         } else {
@@ -279,13 +287,13 @@ struct MenuContentView: View {
             Spacer()
 
             Button {
-                settingsOpenTask?.cancel()
-                if !settingsTriggerHovered { settingsMenuOpen.toggle() }
-                else { settingsMenuOpen = true }
+                moreOpenTask?.cancel()
+                if !moreTriggerHovered { moreMenuOpen.toggle() }
+                else { moreMenuOpen = true }
             } label: {
                 HStack(spacing: 5) {
-                    Text("Settings")
-                    Image(systemName: settingsMenuOpen ? "chevron.down" : "chevron.up")
+                    Text("More")
+                    Image(systemName: moreMenuOpen ? "chevron.down" : "chevron.up")
                         .font(.caption2.weight(.semibold))
                         .accessibilityHidden(true)
                 }
@@ -296,51 +304,60 @@ struct MenuContentView: View {
             .frame(height: MenuLayout.footerHeight)
             .contentShape(Rectangle())
             .onHover { hovering in
-                settingsTriggerHovered = hovering
+                moreTriggerHovered = hovering
                 if hovering {
-                    settingsCloseTask?.cancel()
-                    scheduleSettingsOpen()
+                    moreCloseTask?.cancel()
+                    scheduleMoreOpen()
                 } else {
-                    settingsOpenTask?.cancel()
-                    scheduleSettingsClose()
+                    moreOpenTask?.cancel()
+                    scheduleMoreClose()
                 }
             }
-            .accessibilityValue(settingsMenuOpen ? "Expanded" : "Collapsed")
+            .accessibilityValue(moreMenuOpen ? "Expanded" : "Collapsed")
         }
         .menuRowInset()
         .frame(height: MenuLayout.footerHeight)
     }
 
-    private func scheduleSettingsOpen() {
-        settingsOpenTask?.cancel()
-        guard !settingsMenuOpen else { return }
-        settingsOpenTask = Task { @MainActor in
+    private func scheduleMoreOpen() {
+        moreOpenTask?.cancel()
+        guard !moreMenuOpen else { return }
+        moreOpenTask = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(200))
-            guard !Task.isCancelled, settingsTriggerHovered else { return }
-            settingsMenuOpen = true
+            guard !Task.isCancelled, moreTriggerHovered else { return }
+            moreMenuOpen = true
         }
     }
 
-    private func scheduleSettingsClose() {
-        settingsCloseTask?.cancel()
-        settingsCloseTask = Task { @MainActor in
+    private func scheduleMoreClose() {
+        moreCloseTask?.cancel()
+        moreCloseTask = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(200))
-            guard !Task.isCancelled, !settingsTriggerHovered, !settingsCommandsHovered else { return }
-            settingsMenuOpen = false
+            guard !Task.isCancelled, !moreTriggerHovered, !moreCommandsHovered else { return }
+            moreMenuOpen = false
         }
     }
 }
 
-/// Settings commands share the device rows' alignment and hover treatment.
-private struct SettingsMenuRow: View {
+/// Menu commands share the device rows' alignment and hover treatment.
+private struct MoreMenuRow: View {
+    @Environment(\.isEnabled) private var isEnabled
     let title: String
+    let icon: Image
     let shortcut: String?
     let action: () -> Void
     @State private var hovering = false
 
     var body: some View {
         Button(action: action) {
-            HStack(alignment: .firstTextBaseline, spacing: 16) {
+            HStack(spacing: 8) {
+                icon
+                    .renderingMode(.template)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 14, height: 14)
+                    .frame(width: 18)
+                    .accessibilityHidden(true)
                 Text(title)
                 Spacer(minLength: 0)
                 if let shortcut {
@@ -349,7 +366,8 @@ private struct SettingsMenuRow: View {
             }
             .menuRowInset()
             .frame(minHeight: 32)
-            .menuRowHighlight(hovering)
+            .opacity(isEnabled ? 1 : 0.45)
+            .menuRowHighlight(hovering && isEnabled)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

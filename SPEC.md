@@ -49,6 +49,18 @@ see that the device is connected.
 
 ## Features
 
+- **Pair Device…** in **More** opens the macOS Bluetooth pairing window when Bluetooth is on
+  and permission is granted. It hides already paired devices when the system window
+  exposes its device table. macOS handles discovery, selection and any PIN prompts.
+  The window opens with a taller device list when the screen has room for it.
+  After successful pairing, Bluetooth Control refreshes the device list and allows the
+  selected device's first connection as a manual connection. If macOS reports success
+  without identifying the device, Bluetooth Control uses the system's saved pairs to
+  identify it when exactly one device was added during pairing. While the window is open,
+  enforcement for newly seen addresses waits for the selection. Closing the window
+  resumes enforcement for every deferred device except the one successfully paired.
+  Existing paired devices remain under the usual rules even if the system window
+  returns one of their addresses as its selection.
 - Per-device **auto-connect blocking** toggle (an open hand inside an octagonal stop sign; persisted across launches).
 - Detect and disconnect automatic connections from devices with auto-connect blocked.
 - Click the row's name, device glyph or shortcut badge to connect/disconnect (not its auto-connect blocking
@@ -200,12 +212,13 @@ see that the device is connected.
 
 On first launch macOS asks for Bluetooth permission — **allow it** (otherwise the device list
 is empty; the panel then shows an **Open Privacy Settings** button and the tray icon gets a
-`!` badge). Both left- and right-click open the same panel. Its footer contains Quit and
-Settings. Hovering over Settings for 200 ms or clicking it reveals **App Settings…** (⌘,) and
-**Bluetooth Settings…** (⌥⌘,) above the footer in the same panel. The button and commands have
+`!` badge). Both left- and right-click open the same panel. Its footer contains **Quit** and
+**More**. Hovering over **More** for 200 ms or clicking it reveals **Pair Device…** (⌘N),
+**App Settings…** (⌘,) and **Bluetooth Settings…** (⌥⌘,) above the footer in the same panel.
+The commands have monochrome plus, gear and Bluetooth icons. The button and commands have
 one continuous hover area. The commands collapse 200 ms after the pointer leaves that area,
 when the user clicks back into the device controls or navigates to a device with the keyboard,
-and when the panel closes. The settings commands use the same row
+and when the panel closes. The commands use the same row
 highlight as the device list. The commands use a short SwiftUI slide and fade transition;
 the panel changes height with the disclosure so the header, commands and footer do not overlap,
 including when Bluetooth is off. Reduce Motion disables the transition. The shortcuts work while the panel is open. Notifications

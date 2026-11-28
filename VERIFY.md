@@ -32,7 +32,7 @@ installed app at its intended display size in both light and dark appearances.
 | 1 | First launch and device list | On a Mac where Bluetooth permission has not yet been granted, launch and open its menu. Allow Bluetooth when macOS asks. Left-click and right-click the status item. | Paired devices appear. Connected devices sort first, then most recently used, then by name. Both left and right clicks open the same panel. The startup log includes the version, paired count, connected references, and blocked references. |
 | 2 | One menu-bar item | With the app running, launch another instance with `open -n "/Applications/Bluetooth Control.app"`. | Only one menu-bar item remains. The second process exits normally and writes `Another instance already running; exiting` to the unified log. |
 | 3 | Row and header controls | Inspect a connected and a disconnected device. Click a device name, its type glyph, and its shortcut badge. Test trailing controls separately. Then inspect the header. | The row shows a device-type glyph in a chip, a spinner while busy, and the open-hand stop-sign control for auto-connect blocking. The hand is accented when blocking is on. Non-control row areas toggle the connection. Hover or keyboard focus reveals row actions without shifting battery, shortcut, or blocking indicators. The header shows the app name and the global blocking control. Its accent state follows the global setting. Bluetooth off hides the device list. |
-| 4 | Menu footer and settings commands | Open the menu. Hover over **Settings** for about 200 ms or click it. Move into and out of the revealed commands. | The footer contains **Quit** and **Settings**. **Settings** reveals **App Settings…** and **Bluetooth Settings…** in the same panel. Moving between the button and commands keeps them open. Leaving the area collapses them. |
+| 4 | Menu footer and commands | Open the menu. Hover over **More** for about 200 ms or click it. Move into and out of the revealed commands. | The footer contains **Quit** and **More**. **More** reveals **Pair Device…**, **App Settings…** and **Bluetooth Settings…** with a plus, gear and Bluetooth icon. Moving between the button and commands keeps them open. Leaving the area collapses them. **Pair Device…** is disabled when Bluetooth is off or permission is missing. |
 | 5 | Panel keyboard and layout | Open the menu with its assigned shortcut. Use ↑/↓, Return, and Esc. Reopen it with the mouse, then toggle Bluetooth. With Caps Lock on, try ⌘, and ⌥⌘, from the menu. Open **App Settings…** and inspect each tab on first open. | Return connects or disconnects the highlighted device. Esc closes the panel. The highlight clears on a later open. Bluetooth off hides the list and resizes the panel without a flash. The two shortcuts open their respective settings with Caps Lock on. Settings keeps the **Bluetooth Control Settings** title and shows complete switches on first open. |
 | 6 | Materials and wake-paused pop-up | Compare the wake-paused warning and device/Bluetooth action pop-ups in light and dark appearances. Enable a wake-connection option and **Show action pop-ups**, then enable global auto-connect blocking from the open menu. | Pop-ups use the system material with legible text and rounded corners. The wake-paused pop-up appears beside the open menu. Close the menu and repeat with a hotkey. The pop-up appears in its usual top-right position. |
 
@@ -77,6 +77,22 @@ the login item and refreshing the displayed status on return to the window.
 | 27 | Battery | Connect a device that reports battery and compare with System Settings. Disconnect and reconnect it. | The row shows a battery glyph and percentage, or `L · R · Case` for supported earbuds. At or below 20%, the value is red and the menu-bar icon shows the low-battery indicator in place of the device count. The old reading clears on disconnect. Check that the reconnected device can report battery again. |
 | 28 | Menu-bar status | In **App Settings… → General**, inspect **Show Bluetooth status in menu bar** enabled and disabled. Hover over the setting to preview its states. | Enabled status reflects connected count, low battery, a recent blocked connection, Bluetooth off, missing permission, or no devices as applicable. Disabled status shows the plain icon. Check readability and clipping at display scale. |
 | 29 | Diagnostics export | Open **App Settings… → General → Troubleshooting**, click **Export Diagnostics…**, and save the report. | Finder reveals the owner-only text file. It includes app/macOS details, adapter and auto-connect state, wake settings, the event log, and this run's unified-log entries. Device references are anonymous and may change between runs. |
+
+## Pair a Bluetooth device
+
+To verify first-time pairing, use a spare unpaired accessory. Enable global auto-connect
+blocking, choose **More → Pair Device…**, and put the accessory in pairing mode. Select it
+in the macOS window and click **Pair**. The accessory appears in the Bluetooth Control
+menu. Its first connection stays active and the next automatic connection is blocked.
+Start with another app active and System Settings closed. Check that a device in pairing
+mode appears on the first open and that saved pairs stay hidden. The list should show
+several rows at once while keeping **Done** and **Pair** visible on screen.
+After each macOS update, repeat this check before signing off on compatibility with that
+version. Confirm a saved pair is hidden, an unpaired accessory is visible, and its first
+connection is allowed after pairing.
+With another app frontmost, open the menu by clicking the status item and press **⌘N**.
+Verify discovery starts without clicking the pairing window. Repeat with the global menu shortcut.
+Click **Done** and verify the window closes without pairing. Reopen it and check the starting height.
 
 ## External connect trigger
 

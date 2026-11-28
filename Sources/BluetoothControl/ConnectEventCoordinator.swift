@@ -32,6 +32,11 @@ final class ConnectEventCoordinator {
     private var manualGraceUntil: [String: Date] = [:]
     let manualGraceWindow: TimeInterval = 60
 
+    // Apple's pairing panel reveals its selection only on completion. Defer enforcement
+    // for new devices until then, while keeping existing paired devices under policy.
+    private var pairedBeforePairing: Set<String>?
+    private var deferredPairingConnections: [String: String] = [:]
+
     // Hold only this wake's selected links until the wake action confirms them or ends.
     private var wakeAllowance: (id: UUID, addresses: Set<String>)?
 
@@ -104,6 +109,41 @@ final class ConnectEventCoordinator {
     /// Drop any open grace window for an address (e.g. on an explicit block).
     func clearManualGrace(address: String) {
         manualGraceUntil[normalizeAddress(address)] = nil
+    }
+
+    func beginPairing() {
+        pairedBeforePairing = Set(controller.enumeratePaired(includeBattery: false).map(\.address))
+    }
+
+    func finishPairing(pairedAddress: String?, systemReportedSuccess: Bool = false) {
+        guard let pairedBeforePairing else { return }
+        let reportedAddress = normalizeAddress(pairedAddress)
+        var selected: String? = reportedAddress.isEmpty ? nil : reportedAddress
+        if selected == nil, systemReportedSuccess {
+            // The system picker can report success without returning a device.
+            let currentPairs = Set(controller.enumeratePaired(includeBattery: false)
+                .map(\.address).filter { !$0.isEmpty })
+            let newPairs = currentPairs.subtracting(pairedBeforePairing)
+            if newPairs.count == 1 { selected = newPairs.first }
+            logEvent(Log.policy, "PAIRING result missing device — new pairs=\(newPairs.count) resolved=\(selected != nil)")
+        }
+        self.pairedBeforePairing = nil
+        let deferred = deferredPairingConnections
+        deferredPairingConnections.removeAll()
+        // A system picker that also lists saved pairs must preserve their blocking rules.
+        if let selected, !pairedBeforePairing.contains(selected) {
+            noteManualConnect(address: selected)
+            if controller.isConnected(selected) {
+                connectEventReceived(address: selected, name: controller.name(of: selected))
+            }
+        }
+        for (address, name) in deferred where address != selected {
+            connectEventReceived(address: address, name: name)
+        }
+    }
+
+    private func awaitsPairingResult(_ address: String) -> Bool {
+        pairedBeforePairing?.contains(address) == false
     }
 
     private func isBlocked(_ address: String) -> Bool {
@@ -197,6 +237,11 @@ final class ConnectEventCoordinator {
         let now = clock.now
         pruneStaleState(now: now)
         defer { events.send(.stateChanged) }
+
+        if isBlocked(key), awaitsPairingResult(key) {
+            deferredPairingConnections[key] = name
+            return
+        }
 
         // The notification can precede the link reporting connected (or be spurious).
         // For a blocked device, look again shortly instead of trusting this one sample.
@@ -353,6 +398,10 @@ final class ConnectEventCoordinator {
                 let address = device.address
                 switch states[address] ?? .unknown {
                 case .connected:
+                    if awaitsPairingResult(address) {
+                        deferredPairingConnections[address] = device.name
+                        continue
+                    }
                     guard needsRecheck(address) else { continue }
                     evaluateBlocked(address, name: device.name, now: clock.now,
                                     trigger: "sweep: \(reason)")
@@ -376,6 +425,8 @@ final class ConnectEventCoordinator {
         unconfirmedDisconnects.removeAll()
         wakeAllowance = nil
         manualGraceUntil.removeAll()
+        pairedBeforePairing = nil
+        deferredPairingConnections.removeAll()
         lastHandled.removeAll()
         for address in Array(permittedSessions.keys) {
             endDisconnectedSession(address: address, reason: "Bluetooth powered off")
@@ -426,6 +477,7 @@ final class ConnectEventCoordinator {
 
     private func shouldDisconnect(_ key: String) -> Bool {
         isBlocked(key) && permittedSessions[key] == nil
+            && !awaitsPairingResult(key)
             && wakeAllowance?.addresses.contains(key) != true
             && (manualGraceUntil[key] ?? .distantPast) <= clock.now
     }

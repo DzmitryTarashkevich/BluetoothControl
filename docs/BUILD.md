@@ -85,16 +85,19 @@ system sleep, and physical Bluetooth behavior.
 ### README icon alignment
 
 Use `align="absmiddle"` for small inline images in the README, including headings.
-Export the light and dark PNGs with transparent padding, then run these commands
-from the repository root on macOS:
+Export the light and dark PNGs from the same transparent icon mask. Use sRGB
+`#797979` for light mode and `#D6D6D6` for dark mode. Run these commands from
+the repository root on macOS:
 
 ```sh
 swift scripts/align-readme-icons.swift --write
 swift scripts/align-readme-icons.swift --check
 ```
 
-The script aligns the visible pixels within each PNG while keeping its size and
-color profile. Check the rendered icons next to the text in both themes.
+The script checks the palette in both modes. With `--write`, it also aligns the
+visible pixels while keeping the PNG size and color profile. Compare the rendered
+icons with adjacent icons at README size in both themes to check stroke weight
+and perceived contrast.
 
 ## Release
 

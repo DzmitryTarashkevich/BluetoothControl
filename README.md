@@ -1,11 +1,11 @@
 <div align="center">
   <h1><sup><img src="Resources/AppIconArtwork.png" width="72" align="middle" alt="App icon"></sup> Bluetooth Control</h1>
   <p>A lightweight menu bar app that gives you more control over Bluetooth on your Mac.</p>
-  <p><a href="https://github.com/DzmitryTarashkevich/BluetoothControl/releases/tag/v1.0-rc.5"><img src="docs/images/view-releases.png" width="172" alt="View latest release"></a></p>
+  <p><a href="https://github.com/DzmitryTarashkevich/BluetoothControl/releases/tag/v1.0-rc.6"><img src="docs/images/view-releases.png" width="172" alt="View latest release"></a></p>
   <p>
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/images/bluetooth-menu.png">
-      <img src="docs/images/bluetooth-menu-light.png" width="410" alt="Bluetooth Control opens below its menu bar icon. The Headphones row shows a shortcut and a stop sign for blocked auto-connect. Settings appears at the bottom.">
+      <img src="docs/images/bluetooth-menu-light.png" width="410" alt="Bluetooth Control opens below its menu bar icon. The Headphones row shows a shortcut and a stop sign for blocked auto-connect. More appears at the bottom.">
     </picture>
   </p>
   <p>
@@ -23,11 +23,12 @@
 - <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-sleep-dark.png"><img src="docs/images/feature-sleep-light.png" width="24" height="24" align="absmiddle" alt=""></picture> [Turn Bluetooth off during sleep](#sleep--wake) and reconnect on wake.
 - <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-status-dark.png"><img src="docs/images/feature-status-light.png" width="24" height="24" align="absmiddle" alt=""></picture> [Show status in the menu bar icon](#menu-bar-status).
 - <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-stack-inline-dark.png"><img src="docs/images/readme-stack-inline-light.png" width="24" height="24" align="absmiddle" alt=""></picture> [Action pop-ups](#action-pop-ups) show progress and results for connection and Bluetooth power actions.
-- A familiar macOS-style UI with extra Bluetooth controls.
+- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-pair-dark.png"><img src="docs/images/feature-pair-light.png" width="24" height="24" align="absmiddle" alt=""></picture> [Pair a Bluetooth device](#pair-a-bluetooth-device) from the menu bar.
+- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-apple-dark.png"><img src="docs/images/feature-apple-light.png" width="24" height="24" align="absmiddle" alt=""></picture> A familiar macOS-style UI with extra Bluetooth controls.
 
 ## Install
 
-1. Download the ZIP from the [latest release](https://github.com/DzmitryTarashkevich/BluetoothControl/releases/tag/v1.0-rc.5), unzip it, and move **Bluetooth Control.app** to **Applications**.
+1. Download the ZIP from the [latest release](https://github.com/DzmitryTarashkevich/BluetoothControl/releases/tag/v1.0-rc.6), unzip it, and move **Bluetooth Control.app** to **Applications**.
 2. Open the app for the first time.
    - If macOS blocks the app, open **System Settings → Privacy & Security**, scroll down to **Security**, and click **Open Anyway**. We plan to remove this step with Apple Developer ID signing and notarization.
    - Allow Bluetooth access when prompted.
@@ -74,6 +75,12 @@ The auto-connect warning clears when the device reconnects through Bluetooth Con
 ### <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-stack-inline-dark.png"><img src="docs/images/readme-stack-inline-light.png" width="32" height="32" align="absmiddle" alt=""></picture>Action pop-ups
 
 Enable **Show action pop-ups** in **Settings → General** for more visibility into background actions triggered by shortcuts or when your Mac wakes.
+
+### <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-pair-dark.png"><img src="docs/images/feature-pair-light.png" width="32" height="32" align="absmiddle" alt=""></picture>Pair a Bluetooth device
+
+Put the accessory in pairing mode, then choose **More →** <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-pair-dark.png"><img src="docs/images/feature-pair-light.png" width="20" height="20" align="absmiddle" alt=""></picture> **Pair Device…** or press **⌘N** in the Bluetooth Control menu to open the macOS pairing window.
+
+If you block auto-connect, pairing through Bluetooth Control allows the first connection. Your blocking rules apply again after the accessory disconnects.
 
 ## Help
 
