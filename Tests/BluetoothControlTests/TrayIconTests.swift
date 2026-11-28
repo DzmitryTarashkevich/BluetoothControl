@@ -5,11 +5,13 @@ import Testing
 @MainActor
 struct TrayIconTests {
     @Test func settingsPreviewCyclesOnlyThroughUsefulExamples() {
-        #expect(TraySettingsPreview.states == [.connected, .lowBattery, .blockedRecently, .off])
+        #expect(TraySettingsPreview.states == [.connected, .lowBattery, .blockedRecently, .off, .unauthorized, .idle])
         #expect(TraySettingsPreview.next(after: .connected) == .lowBattery)
         #expect(TraySettingsPreview.next(after: .lowBattery) == .blockedRecently)
         #expect(TraySettingsPreview.next(after: .blockedRecently) == .off)
-        #expect(TraySettingsPreview.next(after: .off) == .connected)
+        #expect(TraySettingsPreview.next(after: .off) == .unauthorized)
+        #expect(TraySettingsPreview.next(after: .unauthorized) == .idle)
+        #expect(TraySettingsPreview.next(after: .idle) == .connected)
     }
 
     @Test func exclamationIndicatorHasReadableStrokeWidth() throws {
@@ -100,6 +102,29 @@ struct TrayIconTests {
         }
         let ratio = try opacity(.off) / opacity(.idle)
         #expect(ratio > 0.5 && ratio < 0.85)
+    }
+
+    @Test func bluetoothOffAndMissingPermissionHaveSameBaseOpacity() throws {
+        func bitmap(_ state: TrayState) throws -> NSBitmapImageRep {
+            let image = try #require(TrayIcon.image(for: state, connectedCount: 0, dynamic: true))
+            let data = try #require(image.tiffRepresentation)
+            return try #require(NSBitmapImageRep(data: data))
+        }
+        let off = try bitmap(.off)
+        let unauthorized = try bitmap(.unauthorized)
+        let width = min(off.pixelsWide, unauthorized.pixelsWide) / 2
+        var opacity: CGFloat = 0
+        var difference: CGFloat = 0
+        for y in 0..<min(off.pixelsHigh, unauthorized.pixelsHigh) {
+            for x in 0..<width {
+                let offAlpha = off.colorAt(x: x, y: y)?.alphaComponent ?? 0
+                let unauthorizedAlpha = unauthorized.colorAt(x: x, y: y)?.alphaComponent ?? 0
+                opacity += offAlpha
+                difference += abs(offAlpha - unauthorizedAlpha)
+            }
+        }
+        #expect(opacity > 0)
+        #expect(difference < 0.01)
     }
 
     @Test func idleOffAndUnauthorizedIndicatorsHaveExpectedAppearance() throws {

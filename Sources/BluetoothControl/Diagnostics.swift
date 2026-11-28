@@ -1,4 +1,5 @@
 import AppKit
+import Darwin
 import OSLog
 import UniformTypeIdentifiers
 
@@ -6,7 +7,7 @@ import UniformTypeIdentifiers
 /// unified-log entries) and saves it where the user chooses.
 @MainActor
 enum Diagnostics {
-    static func export(state: String) {
+    static func export(captureState: () -> String) {
         let panel = NSSavePanel()
         let stamp = Date().formatted(.iso8601.year().month().day().time(includingFractionalSeconds: false))
             .replacingOccurrences(of: ":", with: "-")
@@ -14,16 +15,37 @@ enum Diagnostics {
         panel.allowedContentTypes = [.plainText]
         NSApp.activate()
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        EventLog.flush()
+        let state = captureState()
         Task.detached(priority: .utility) {
             let report = buildReport(state: state)
             do {
-                try report.write(to: url, atomically: true, encoding: .utf8)
-                try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+                try writeReport(report, to: url)
                 await MainActor.run { NSWorkspace.shared.activateFileViewerSelecting([url]) }
             } catch {
                 Log.core.error("Diagnostics export failed: \(error.localizedDescription, privacy: .private)")
+                await MainActor.run {
+                    let alert = NSAlert()
+                    alert.alertStyle = .warning
+                    alert.messageText = "Couldn’t save diagnostics"
+                    alert.informativeText = "Try exporting again and choose a folder you can write to."
+                    _ = alert.runModal()
+                }
             }
+        }
+    }
+
+    nonisolated static func writeReport(_ report: String, to url: URL) throws {
+        let temporaryURL = url.deletingLastPathComponent().appendingPathComponent(".bluetooth-diagnostics-\(UUID())")
+        let descriptor = open(temporaryURL.path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0o600)
+        guard descriptor >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        defer { try? FileManager.default.removeItem(at: temporaryURL) }
+
+        let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+        try handle.write(contentsOf: Data(report.utf8))
+        try handle.close()
+        // Publish only after the whole owner-only file is written and closed.
+        guard rename(temporaryURL.path, url.path) == 0 else {
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
         }
     }
 
@@ -36,7 +58,7 @@ enum Diagnostics {
         App: \(version)
         macOS: \(ProcessInfo.processInfo.operatingSystemVersionString)
 
-        Device identifiers are anonymous session references. Legacy event logs are omitted.
+        Device identifiers are anonymous references that can change when the app restarts. Legacy event logs are omitted.
 
         == State ==
         \(DiagnosticPrivacy.redactAddresses(state))
@@ -44,9 +66,8 @@ enum Diagnostics {
         == Anonymous event log ==
 
         """
-        for url in [EventLog.rotatedURL, EventLog.url] {
-            if let text = try? String(contentsOf: url, encoding: .utf8) { out += DiagnosticPrivacy.redactAddresses(text) }
-        }
+        let events = EventLog.snapshot()
+        out += events.isEmpty ? "(no readable event records)\n" : DiagnosticPrivacy.redactAddresses(events)
         out += "\n== Unified log, this process since launch (subsystem \(Log.subsystem)) ==\n"
         out += unifiedLogEntries()
         out += """

@@ -186,7 +186,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self.closePanel()
                 switch command {
                 case .openSettings:
-                    self.appState.refreshLoginItem()
                     self.settingsWindow.show()
                 case .openBluetoothSettings:
                     self.openSystemSettings("x-apple.systempreferences:com.apple.BluetoothSettings")
@@ -647,12 +646,12 @@ final class DropdownPanel: NSPanel {
     /// don't reach it. Match ⌘Q / ⌘, by physical keyCode (kVK_ANSI_Q 0x0C, kVK_ANSI_Comma
     /// 0x2B) so they work in any keyboard layout (a Russian layout yields "й" for Q).
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        if event.modifierFlags.intersection(.deviceIndependentFlagsMask) == [.command, .option],
-           event.keyCode == 0x2B {
+        let modifiers = event.modifierFlags.intersection(KeyCombo.relevantModifiers)
+        if modifiers == [.command, .option], event.keyCode == 0x2B {
             onOpenBluetoothSettings?()
             return true
         }
-        if event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command {
+        if modifiers == .command {
             switch event.keyCode {
             case 0x0C: NSApp.terminate(nil); return true
             case 0x2B: onOpenSettings?(); return true

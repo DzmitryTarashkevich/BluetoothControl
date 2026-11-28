@@ -69,6 +69,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         }
     }
 
+    func windowDidBecomeKey(_ notification: Notification) { appState.refreshLoginItem() }
     func windowDidResize(_ notification: Notification) { scheduleFitToScreen() }
     func windowDidChangeScreen(_ notification: Notification) { scheduleFitToScreen() }
 }

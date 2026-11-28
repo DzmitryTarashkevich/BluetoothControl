@@ -457,25 +457,34 @@ final class AppState: ObservableObject {
     // MARK: - Diagnostics
 
     func exportDiagnostics() {
+        Diagnostics.export { diagnosticsState() }
+    }
+
+    private func diagnosticsState() -> String {
         refresh()
         let deviceLines = devices.map { d in
             var line = "  [\(diagnosticDeviceID(d.address))] kind=\(d.kind) connected=\(d.isConnected) manualOnly=\(d.isBlocked)"
             if let b = d.battery { line += " battery=\(b.summary)" }
             return line
         }
-        let state = """
+        return """
         bluetoothPoweredOn: \(bluetoothPoweredOn)
         bluetoothAuthorized: \(bluetoothAuthorized)
         canTogglePower: \(canTogglePower)
         trayState: \(trayState)
         loginItem: \(loginItemStatus)
         hotkeyFailures: \(hotkeyFailures.count)
-        manualOnly: \(blocklist.blocked.sorted().joined(separator: ", "))
+        manualOnlyForAll: \(settings.manualOnlyForAll)
+        manualOnly: \(blocklist.blocked.map(diagnosticDeviceID).sorted().joined(separator: ", "))
+        disableBluetoothDuringSleep: \(settings.disableBluetoothDuringSleep)
+        restoreConnectionsAfterWake: \(settings.restoreConnectionsAfterWake)
+        alwaysConnectAfterWake: \(settings.alwaysConnectAfterWake)
+        allowManualOnlyAfterWake: \(settings.allowManualOnlyAfterWake)
+        wakeDevices: \(settings.wakeDevices.map(diagnosticDeviceID).sorted().joined(separator: ", "))
         \(coordinator.diagnosticsSummary())
         devices:
         \(deviceLines.joined(separator: "\n"))
         """
-        Diagnostics.export(state: state)
     }
 
     // MARK: - Hotkey actions

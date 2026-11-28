@@ -52,7 +52,7 @@ enum TrayState: CaseIterable {
         }
     }
 
-    fileprivate var baseAlpha: CGFloat { self == .off ? 0.65 : self == .unauthorized ? 0.4 : 1 }
+    fileprivate var baseAlpha: CGFloat { self == .off || self == .unauthorized ? 0.65 : 1 }
 
     private func countSuffix(_ count: Int) -> String {
         guard count > 0 else { return "" }
@@ -61,7 +61,7 @@ enum TrayState: CaseIterable {
 }
 
 enum TraySettingsPreview {
-    static let states: [TrayState] = [.connected, .lowBattery, .blockedRecently, .off]
+    static let states: [TrayState] = [.connected, .lowBattery, .blockedRecently, .off, .unauthorized, .idle]
     static func next(after state: TrayState) -> TrayState {
         guard let index = states.firstIndex(of: state) else { return states[0] }
         return states[(index + 1) % states.count]

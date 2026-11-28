@@ -72,7 +72,7 @@ struct GeneralTab: View {
                             trayPreview: (settings.dynamicTrayIcon, state.trayState, state.devices.filter(\.isConnected).count)) {
                     Toggle("Show Bluetooth status in menu bar", isOn: $settings.dynamicTrayIcon).labelsHidden()
                 }
-                SettingsRow(title: "Show action pop-ups", symbol: "rectangle.center.inset.filled",
+                SettingsRow(title: "Show action pop-ups", symbol: "rectangle.on.rectangle",
                             help: "For device and Bluetooth power shortcuts, wake connections, and Bluetooth power restoration after sleep.") {
                     Toggle("Show action pop-ups", isOn: $settings.showHotkeyHUD).labelsHidden()
                 }
@@ -126,7 +126,6 @@ struct GeneralTab: View {
         .frame(minWidth: 420, minHeight: 260)
         .id(renderPass)
         .onAppear {
-            state.refreshLoginItem()
             // Defer one runloop tick so the window is active before the rebuild.
             DispatchQueue.main.async { renderPass = 1 }
         }

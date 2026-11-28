@@ -1,92 +1,138 @@
 # Bluetooth Control — verification checklist
 
-These tests need physical Bluetooth devices and menu clicks, so they're manual.
+These checks use physical Bluetooth devices and menu interactions. Run them manually on
+an installation of the build being checked. Record the macOS version, Mac model, app
+version and build number, test device model, and result when reporting a problem.
 
-Run these commands in Terminal from the root of your checkout. Set
-`TEST_DEVICE_ADDRESS` to the address of your own test device.
+## Start a logged run
 
-Launch the app and watch the event log in one terminal window:
+If Bluetooth Control is running, choose **Quit** in its menu before running these
+commands so the log setting reaches a fresh process.
 
 ```sh
-sh build.sh
-pkill -f BluetoothControl            # build.sh auto-launches; stop before setting test env
-: > .build/btgate.log
-open "/Applications/Bluetooth Control.app" --env BTGATE_LOGFILE="$PWD/.build/btgate.log"
-tail -f .build/btgate.log
+mkdir -p .build
+log_path="$(mktemp "$PWD/.build/btgate.XXXXXX")"
+open "/Applications/Bluetooth Control.app" \
+  --env BTGATE_LOGFILE="$log_path"
+tail -f "$log_path"
 ```
 
-`tail -f` streams the log and will hang — that's normal; press `Ctrl+C` to exit.
+`tail -f` continues streaming. Press `Ctrl+C` to stop it. The startup entry is
+`LAUNCH v… — … paired devices; connected=…; blocked=…`. For a test that needs a device
+pre-blocked at launch, set `TEST_DEVICE_ADDRESS` to one of your paired device addresses
+and add `--env BTGATE_PREBLOCK="$TEST_DEVICE_ADDRESS"` to the `open` command. See the example in [docs/BUILD.md](docs/BUILD.md#troubleshoot-with-logs).
 
-Pick a paired Bluetooth device that you can turn on and off.
+Choose a paired device that can be turned on and off. For visual checks, inspect the
+installed app at its intended display size in both light and dark appearances.
 
-Row UI: a device-type glyph in a chip (accent = connected, neutral = disconnected; spinner
-while busy), a clickable device name, and a `hand.tap` control. Auto-connect blocking shows the hand
-in accent. A device with auto-connect allowed reveals a secondary hand on hover or focus.
-Hover and focus actions overlay the trailing row content without moving the battery,
-shortcut or blocking indicators.
+## Menu, rows, and appearance
 
-Header: the row begins with the app title, without an app icon, followed by the `hand.tap` global mode button. The button is accent when global auto-connect blocking is on, secondary otherwise. Clicking toggles the global policy without changing individual settings. Bluetooth off hides the device list.
+| ID | Check | Steps | Expected |
+|---|---|---|---|
+| 1 | First launch and device list | On a Mac where Bluetooth permission has not yet been granted, launch and open its menu. Allow Bluetooth when macOS asks. Left-click and right-click the status item. | Paired devices appear. Connected devices sort first, then most recently used, then by name. Both left and right clicks open the same panel. The startup log includes the version, paired count, connected references, and blocked references. |
+| 2 | One menu-bar item | With the app running, launch another instance with `open -n "/Applications/Bluetooth Control.app"`. | Only one menu-bar item remains. The second process exits normally and writes `Another instance already running; exiting` to the unified log. |
+| 3 | Row and header controls | Inspect a connected and a disconnected device. Click a device name, its type glyph, and its shortcut badge. Test trailing controls separately. Then inspect the header. | The row shows a device-type glyph in a chip, a spinner while busy, and the open-hand stop-sign control for auto-connect blocking. The hand is accented when blocking is on. Non-control row areas toggle the connection. Hover or keyboard focus reveals row actions without shifting battery, shortcut, or blocking indicators. The header shows the app name and the global blocking control. Its accent state follows the global setting. Bluetooth off hides the device list. |
+| 4 | Menu footer and settings commands | Open the menu. Hover over **Settings** for about 200 ms or click it. Move into and out of the revealed commands. | The footer contains **Quit** and **Settings**. **Settings** reveals **App Settings…** and **Bluetooth Settings…** in the same panel. Moving between the button and commands keeps them open. Leaving the area collapses them. |
+| 5 | Panel keyboard and layout | Open the menu with its assigned shortcut. Use ↑/↓, Return, and Esc. Reopen it with the mouse, then toggle Bluetooth. With Caps Lock on, try ⌘, and ⌥⌘, from the menu. Open **App Settings…** and inspect each tab on first open. | Return connects or disconnects the highlighted device. Esc closes the panel. The highlight clears on a later open. Bluetooth off hides the list and resizes the panel without a flash. The two shortcuts open their respective settings with Caps Lock on. Settings keeps the **Bluetooth Control Settings** title and shows complete switches on first open. |
+| 6 | Materials and wake-paused pop-up | Compare the wake-paused warning and device/Bluetooth action pop-ups in light and dark appearances. Enable a wake-connection option and **Show action pop-ups**, then enable global auto-connect blocking from the open menu. | Pop-ups use the system material with legible text and rounded corners. The wake-paused pop-up appears beside the open menu. Close the menu and repeat with a hotkey. The pop-up appears in its usual top-right position. |
 
-Compare the wake warning with device and Bluetooth action pop-ups in light and dark appearances: all use the same system material, with legible text and rounded corners.
+## Connection policy and notifications
 
-With wake connections enabled and the wake exception off, enabling global auto-connect blocking from the open menu shows **Wake connections are paused while auto-connect is blocked for all devices.** beside the menu. Repeat with the menu closed via the global shortcut; the pop-up remains in its usual top-right position.
+| ID | Check | Steps | Expected |
+|---|---|---|---|
+| 7 | Connected session survives blocking and relaunch | Connect a device, enable its auto-connect blocking, quit from the menu, and relaunch. Disconnect it, then cause a new automatic connection. | Enabling blocking does not drop the existing connection. A device connected at launch remains permitted until its first disconnect, including across sleep/wake. The next automatic connection is blocked. Logs identify a permitted session and then the block/disconnect. |
+| 8 | Automatic connection is blocked | Enable **Notify when auto-connect is blocked**. With a device blocked, disconnect it and turn it on so macOS reconnects it. If it does not initiate a connection, use the [external connect trigger](#external-connect-trigger). | It briefly connects and is then disconnected. If macOS allows notifications, one block notification appears after confirmed disconnection, including when a follow-up attempt succeeds. The log shows `BLOCK (…) — […]; disconnecting` and `DISCONNECT ok` (the trigger and device reference vary). |
+| 9 | Manual connection and grace period | With auto-connect blocking enabled for a device, click the row's non-control area to connect it. | The manual connection stays allowed for its current session. The log shows `PERMIT session (manual)` and may also show `ALLOW (manual grace)`. The blocking control itself still changes only future automatic connections. |
+| 10 | Notification action | Trigger a blocked connection, expand its notification, and click **Connect once**. If the device takes several attempts to disconnect, verify no block notification appears until one succeeds. Disconnect and trigger another automatic connection. | **Connect once** permits the current session. The next automatic connection is blocked. Repeat with global blocking enabled. |
+| 11 | Allowed device stays connected | Leave a device's auto-connect blocking off and connect it from Control Center. | The device stays connected, with no block notification or `BLOCK` log entry. |
+| 12 | Global auto-connect blocking | Turn on global blocking with mixed individual settings, then turn it off. | Global mode blocks automatic connections for all devices, hides individual blocking controls, and keeps existing sessions connected. Turning it off restores the previous individual settings. |
+| 13 | Notifications setting | In **App Settings… → General**, turn off **Notify when auto-connect is blocked** and trigger a blocked connection. | The app disconnects the device without showing a block notification. |
+| 14 | State persistence | Block a device, quit, and relaunch. | Blocking is restored. The `LAUNCH` log entry's `blocked=` field includes that device reference. |
+| 15 | Reconnect storm | Use a device that automatically reconnects after each enforced disconnect (for example, Anker PowerConf S3). | After three enforcement attempts in 30 seconds, the log shows `STORM backoff 15s`, then `STORM cooldown … disconnect deferred`, followed by a block recheck at cooldown end. The device may stay connected during cooldown and is disconnected again if it is still connected at the recheck. |
 
-Footer: Quit, system Bluetooth settings, app Settings. Left/right status-item clicks open
-the same panel. Notification and launch-at-login controls are in app Settings.
+## Settings, sleep, and wake
 
-| # | Test | Steps | Expected |
-|---|------|-------|----------|
-| 1 | **Access / enumeration** | Launch; click the menu-bar icon | Bluetooth prompt → Allow; paired devices listed. Connected first, then MRU, then name. Log: `LAUNCH — N paired devices` |
-| 2 | **Single icon** | Launch the app (even several times in a row) | Exactly one tray icon. A second launch exits immediately (log: `Another instance already running; exiting`), no crash |
-| 3 | **Doesn't drop at startup** | Connect a device, block its auto-connect, **Quit**, launch again | Stays connected until its first disconnect. Log: `PERMIT session (connected at launch) …`. Sleep/wake keeps it connected too (wake sweep respects the session) |
-| 4 | **Auto-disconnect** | Disconnect a device with auto-connect blocked. Power it on so macOS auto-connects | Brief connection then disconnect. When notifications are enabled, one banner appears after the app confirms the disconnect. Log: `BLOCK … disconnecting` → `DISCONNECT ok` |
-| 5 | **Block doesn't drop current session** | A connected, allowed device → enable auto-connect blocking | Stays connected (block only affects the future) |
-| 6 | **Manual connect / row hit area** | Click a blocked device row's name, device glyph and shortcut badge in turn; test trailing controls separately | Every non-control area toggles connection, including blank space within that area. Manual connect stays allowed (grace window), log: `ALLOW (manual grace)`. Blocking controls affect future connections |
-| 7 | **Notification actions** | Trigger a blocked connection, expand the notification and click **Connect once**. Check the tray indicator once connected. Disconnect and trigger another automatic connection. Repeat in global mode | **Connect once** permits the current session and clears the blocked indicator on confirmed reconnection. The next automatic connection is blocked |
-| 8 | **Allowed device left alone** | Take an *unblocked* device, connect from Control Center | Stays connected, no block banner or BLOCK log entry |
-| 9 | **Global auto-connect blocking control** | Enable global mode with mixed individual settings; disable it again | Global mode blocks all, hides individual hands and preserves existing connections and settings; after disabling, previous individual hands return |
-| 10 | **Notifications** | Disable Notify when blocked in app Settings, then trigger a block | No block banner; enforcement still disconnects the device |
-| 11 | **Sleep / wake** | Block a device, sleep the Mac, wake | A blocked automatic reconnection is disconnected. A permitted session stays connected if the link survives sleep. **Repeat on battery** |
-| 12 | **App Nap** | Leave the app unfocused 15–30 min, then auto-connect a blocked device | Still caught and disconnected. **Re-verify:** App Nap is now opted out only during a disconnect/connect |
-| 13 | **Launch at login** | Enable in app Settings | Appears in System Settings → General → Login Items. Reboot → starts without Dock icon. Disable → removed. If approval is required, Settings shows a hint + Open Login Items… |
-| 14 | **State persistence** | Block a device, **Quit**, launch again | Block restored. Log `LAUNCH … blocked=[…]` shows it |
-| 15 | **Reconnect storm** | A device with auto-connect blocked that reconnects right after every disconnect (e.g. Anker PowerConf S3) | After 3 drops: `STORM backoff 15s`, then `STORM cooldown … disconnect deferred`, then `BLOCK (recheck: storm cooldown end)`. The device never remains connected |
-| 16 | **Battery** | Connect a device that reports battery (including a BLE mouse), compare with System Settings | Row shows glyph + % (or L · R · Case); ≤20% is red and badges the menu-bar icon. After disconnect the value is cleared. |
-| 16a | **BLE mouse icon** | Connect a mouse whose name does not contain “mouse” (for example LIFT), then disconnect it and restart the app | The device row shows a mouse icon while connected and retains it after disconnect and restart. |
-| 17 | **Menu-bar states** | Observe the menu-bar icon with dynamic status enabled and disabled | The icon reflects the current Bluetooth and device state; disabling status shows the plain icon. Check readability and clipping at display scale. |
-| 18 | **Diagnostics** | Settings → Troubleshooting → Export Diagnostics… | Text file with state, event log and this run's unified-log entries |
-| 16 | **Hotkeys / HUD / power** | Assign a device shortcut; use with Bluetooth off, then switch Bluetooth off mid-connect; try a duplicate binding | Power-on then connect with a success HUD once the link is connected; switch-off settles busy/HUD state. Optional HUDs stack top-right independently. Duplicate rejected, existing binding retained; clear works for every binding |
-| 17 | **Menu keyboard / layout** | Open by hotkey; use arrows, Return, Esc; reopen by mouse; toggle Bluetooth | Keyboard highlight clears on reopen; off hides list and resizes panel without a flash. Settings tabs retain title and show complete switches on first open |
+| ID | Check | Steps | Expected |
+|---|---|---|---|
+| 16 | Sleep radio control | In **App Settings… → Sleep & Wake**, enable **Turn Bluetooth off during sleep**. Sleep and wake the Mac, then repeat with Bluetooth initially off. | Bluetooth turns off for system sleep, not display sleep, and returns on wake only if it was on before sleep. The setting is off by default. If the control is unavailable on this macOS version, record that result. Confirm Apple Watch unlock behavior if relevant. |
+| 17 | Restore previous connections | Connect one or more devices, enable **Restore connections after wake**, then sleep and wake the Mac. | Devices connected immediately before sleep are reconnected, even if they are not selected in the device list. Bluetooth turns on if needed. With the option off, those prior connections are not restored by this setting. |
+| 18 | Always connect selected devices | Enable **Always connect specific devices after wake**, select devices, and wake the Mac. Test once with Bluetooth off before wake. | Selected devices connect after each wake. Bluetooth turns on if needed. This also works when no device was connected before sleep. Different devices may complete independently. |
+| 19 | Blocked wake connections | With a selected or previously connected device blocked, wake with **Allow wake connections despite blocking** off, then repeat with it on. After a successful wake connection, disconnect the device and trigger a regular automatic reconnection without sleeping again. Try individual and global blocking. | Blocked devices are skipped by default and remain selected. Enabling the exception permits the wake connection, including if macOS connects the eligible device before the app starts its attempt. Other blocked devices remain subject to blocking. The later automatic reconnection is blocked. When global blocking pauses enabled wake connections, Settings explains the pause and, with action pop-ups enabled, the warning reads **Wake connections are paused while auto-connect is blocked for all devices.** |
+| 20 | Wake enforcement after sleep | With auto-connect blocking enabled for one device and another device connected in a permitted session, sleep and wake the Mac. If needed, issue an [external connect trigger](#external-connect-trigger) as soon as the adapter is back on. Repeat the check while running on battery. | The app disconnects the blocked device when it makes an automatic or equivalent external connection. The permitted session stays connected if its Bluetooth link stays up across sleep. If Bluetooth powers off during sleep, that session ends and the next external connection is subject to blocking. Record the trigger and elapsed time from wake to confirmed disconnection. |
+| 21 | Cancel pending wake attempts | With wake connections configured, manually connect or disconnect another device, change a wake connection setting, begin another sleep, or turn Bluetooth off. Repeat once immediately after wake and once while a connection is in progress. | The app drops pending wake connections, removes unconfirmed wake allowances, and stops waiting for requests it has already sent to macOS. Sleep radio restoration remains independent of wake connection targets. |
+| 22 | Sleep & Wake layout | Inspect each setting, its adjacent info button, and the selected-device list. Reduce the available window height if needed. | Each setting stays on one row. Explanations open from the info button. Device details scroll inside the tab rather than growing the Settings window. |
+| 23 | Launch at login | In **App Settings… → General**, enable **Launch at login**. Inspect System Settings → General → Login Items, then restart and sign in before inspecting the app. If approval is required, approve it there and return to the existing Bluetooth Control Settings window. | Bluetooth Control appears in Login Items and starts without a Dock icon after sign-in. Then disable it and confirm it is removed. **Open Login Items…** is available while waiting for approval. On return from approving it, the approval hint clears without reopening Settings. |
 
-Record the macOS version, hardware, build number, and result when reporting a problem.
+**Check 23 verification note.** The transition from `requiresApproval` to `enabled` in the
+open Settings window remains unverified. The live check covered removal and restoration of
+the login item and refreshing the displayed status on return to the window.
 
-## Notes
-- `BTGATE_PREBLOCK=<addr>` blocks a device at launch. Example: add
-  `--env BTGATE_PREBLOCK=$TEST_DEVICE_ADDRESS` to the `open` command.
-- If the device list is empty: Bluetooth access wasn't granted — grant it in
-  System Settings → Privacy & Security → Bluetooth.
-- After a rebuild the Bluetooth prompt may reappear (the ad-hoc signature changes).
-- Reset the stored blocklist: `defaults delete io.github.dzmitrytarashkevich.bluetoothcontrol blockedAddresses`
+## Shortcuts, battery, status, and diagnostics
+
+| ID | Check | Steps | Expected |
+|---|---|---|---|
+| 24 | App Nap | Leave the app unfocused for 15–30 minutes, then cause an automatic connection for a blocked device. | The device is still detected and disconnected. App Nap is opted out only while a disconnect or manual connection is in flight. |
+| 25 | Hotkeys, HUDs, and Bluetooth power | In **App Settings… → Shortcuts**, assign a device shortcut and a Bluetooth-power shortcut. Try connecting with Bluetooth off, turn Bluetooth off during a connection, and try assigning a duplicate shortcut. | Connecting with Bluetooth off powers it on first. The result appears after the link state settles. Turning Bluetooth off cancels the pending connect. Optional device and power pop-ups stack independently at the top right. A duplicate binding is rejected and the existing binding remains. Any binding can be cleared. |
+| 26 | BLE mouse icon | Connect a mouse whose name does not contain “mouse” (for example, LIFT), disconnect it, and restart the app. | The device row shows the mouse icon while connected and retains it after disconnect and restart. |
+| 27 | Battery | Connect a device that reports battery and compare with System Settings. Disconnect and reconnect it. | The row shows a battery glyph and percentage, or `L · R · Case` for supported earbuds. At or below 20%, the value is red and the menu-bar icon shows the low-battery indicator in place of the device count. The old reading clears on disconnect. Check that the reconnected device can report battery again. |
+| 28 | Menu-bar status | In **App Settings… → General**, inspect **Show Bluetooth status in menu bar** enabled and disabled. Hover over the setting to preview its states. | Enabled status reflects connected count, low battery, a recent blocked connection, Bluetooth off, missing permission, or no devices as applicable. Disabled status shows the plain icon. Check readability and clipping at display scale. |
+| 29 | Diagnostics export | Open **App Settings… → General → Troubleshooting**, click **Export Diagnostics…**, and save the report. | Finder reveals the owner-only text file. It includes app/macOS details, adapter and auto-connect state, wake settings, the event log, and this run's unified-log entries. Device references are anonymous and may change between runs. |
+
+## External connect trigger
+
+For a blocking check, use **System Settings → Bluetooth → Connect** or run
+`IOBluetoothDevice.openConnection()` for the paired device from a standalone command.
+These requests reach the same blocking policy as a device-initiated connection. The
+device row and **Connect once** in Bluetooth Control grant a manual allowance.
+
+For wake timing, compile the command ahead of time and trigger it on the first `POWER on`
+after `WAKE notification` when the app restores the adapter. Confirm `BLOCK (…)` followed
+by `DISCONNECT ok` for the same device in the app log. A standalone command may report an
+error if the app drops the link before the command finishes. Use the app log to verify
+enforcement. This test measures the app's response to an external connection and leaves the
+device's own reconnect behavior as a separate check.
+
+## Reset and troubleshooting notes
+
+- `BTGATE_PREBLOCK=<address>` blocks a device at launch. The logged-run example above
+  shows how to pass it to `open`.
+- If the device list is empty after launch, check **System Settings → Privacy & Security →
+  Bluetooth** and allow Bluetooth Control.
+- An ad-hoc rebuild can cause macOS to request Bluetooth permission again because the
+  signature changes.
+- To clear the stored blocklist for a test account, run
+  `defaults delete io.github.dzmitrytarashkevich.bluetoothcontrol blockedAddresses`.
+  This removes all saved per-device blocking choices for that account.
 
 ## Sparkle release verification
 
-Before the first public release, install the older Developer ID build from a
-browser-downloaded ZIP on a clean test Mac. Use a separate HTTPS test feed and test key.
-Publish the newer build to that feed after confirming that General → Updates opens with
-automatic checks enabled, automatic installation off, and no setup prompt on launch.
+Use a separate HTTPS test feed and test key for update testing. Install an older signed
+build from a browser-downloaded ZIP on a clean test Mac or VM, then publish the newer test
+build to that feed. Confirm **App Settings… → General → Updates** opens with automatic
+checks enabled, automatic installation off, and no setup prompt on launch.
 
-1. Check manually. Confirm that the standard Software Update dialog displays the new
-   version, release notes, and an unchecked automatic-installation checkbox. Change the
-   checkbox and confirm that General reflects it immediately. Test a manual check with
-   background checks disabled.
-2. With automatic installation on, let a background check find an ordinary signed update.
-   Exercise a Bluetooth action while it prepares. Confirm that the app installs and relaunches
-   after the action settles. Confirm that Bluetooth permission, battery display, and launch
-   at login survive the replacement.
-3. Publish a new version with `minimumAutoupdateVersion` set to the first build of that series.
-   With automatic installation still on, confirm that the standard dialog asks for approval.
-   Verify that a prerelease does not appear and a modified ZIP cannot install.
-4. Extract the actual release ZIP. Verify the Developer ID and secure timestamps, Apple
-   notarization acceptance and log, and the stapled ticket. Run
-   `syspolicy_check distribution` on the extracted app. Verify both architectures and
-   Hardened Runtime for the app, BatteryProbe, and Sparkle's nested code.
+1. Click **Check for Updates…** and confirm the standard Software Update dialog shows the
+   new version and release notes, with automatic installation unchecked. Change the
+   checkbox and confirm the **Automatically install updates** setting follows it. Turn off
+   background checks and repeat a manual check.
+2. Enable automatic installation and let a background check find an ordinary signed
+   update. Exercise a Bluetooth action while the update prepares. Confirm installation and
+   relaunch wait until the action settles. Check that Bluetooth permission, battery
+   display, and launch at login survive the replacement.
+3. Set `MINIMUM_AUTOUPDATE_VERSION` to the first build of a significant new series and
+   publish that update to the test feed. With automatic installation on, confirm the
+   standard dialog asks for approval. Confirm a prerelease is not offered and a modified
+   ZIP cannot install.
+4. Before calling a public rollout ready, inspect the published stable appcast and confirm
+   it points to the intended stable version and its versioned Mac ZIP. Download the ZIP
+   from the release and verify its SHA-256 against the checksum produced for that build.
+5. Inspect the actual final release ZIP and extracted app. Verify that Bluetooth Control,
+   BatteryProbe, and Sparkle's nested code have valid signatures, the expected Developer ID
+   signer and secure timestamps, arm64 and x86_64 slices, Hardened Runtime, the expected
+   SDK and entitlements, and no `get-task-allow` entitlement. Confirm Apple accepted the
+   notarization, inspect the notary log for warnings, verify the stapled ticket, and run
+   `syspolicy_check distribution` on the extracted app.
+6. For the first Developer ID release and after changes to signing or packaging, download
+   the final ZIP through a browser on a clean test Mac or VM and verify first launch under
+   standard Gatekeeper settings without **Open Anyway**. If replacing a self-signed build,
+   also verify the upgrade and Bluetooth permission behavior on a test installation.

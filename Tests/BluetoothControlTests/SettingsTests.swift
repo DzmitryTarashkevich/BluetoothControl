@@ -24,6 +24,22 @@ struct KeyComboTests {
 
 @MainActor
 struct SettingsTests {
+    @Test func menuSettingsShortcutsWorkWithCapsLockAndFn() throws {
+        let panel = DropdownPanel()
+        var opened: [String] = []
+        panel.onOpenSettings = { opened.append("app") }
+        panel.onOpenBluetoothSettings = { opened.append("bluetooth") }
+
+        for modifiers: NSEvent.ModifierFlags in [[.command], [.command, .option]] {
+            let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero,
+                modifierFlags: modifiers.union([.capsLock, .function]), timestamp: 0,
+                windowNumber: 0, context: nil, characters: ",", charactersIgnoringModifiers: ",",
+                isARepeat: false, keyCode: 0x2B))
+            #expect(panel.performKeyEquivalent(with: event))
+        }
+        #expect(opened == ["app", "bluetooth"])
+    }
+
     @Test func globalManualAndWakeExceptionDefaultOffAndPersist() {
         let defaults = makeDefaults()
         let settings = Settings(defaults: defaults)

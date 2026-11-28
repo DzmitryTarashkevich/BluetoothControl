@@ -22,11 +22,11 @@ enum EventLog {
     static let url = ProcessInfo.processInfo.environment["BTGATE_LOGFILE"]
         .map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath) }
         ?? directory.appendingPathComponent("events-v2.log")
-    static var rotatedURL: URL { url.deletingPathExtension().appendingPathExtension("1.log") }
     private static let writer = EventLogWriter(url: url,
         privateDirectory: ProcessInfo.processInfo.environment["BTGATE_LOGFILE"] == nil)
     static func append(_ message: String) { writer.append(message) }
     static func flush() { writer.flush() }
+    static func snapshot() -> String { writer.snapshot() }
 }
 
 /// The formatter and file lifecycle are used only on this writer's serial queue.
@@ -36,6 +36,8 @@ final class EventLogWriter: @unchecked Sendable {
     private let queue = DispatchQueue(label: "\(Log.subsystem).eventlog")
     private let formatter = ISO8601DateFormatter()
     private let maxBytes = 2 * 1024 * 1024
+    private let maxMessageBytes = 32_768
+    private var rotatedURL: URL { url.deletingPathExtension().appendingPathExtension("1.log") }
 
     init(url: URL, privateDirectory: Bool) {
         self.url = url
@@ -53,21 +55,48 @@ final class EventLogWriter: @unchecked Sendable {
                                     attributes: [.posixPermissions: 0o700])
             if privateDirectory { try? fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path) }
             if let size = (try? fm.attributesOfItem(atPath: url.path)[.size]) as? Int, size > maxBytes {
-                let rotated = url.deletingPathExtension().appendingPathExtension("1.log")
-                try? fm.removeItem(at: rotated)
-                try? fm.moveItem(at: url, to: rotated)
+                try? fm.removeItem(at: rotatedURL)
+                try? fm.moveItem(at: url, to: rotatedURL)
             }
-            let descriptor = open(url.path, O_WRONLY | O_CREAT | O_APPEND | O_NOFOLLOW, 0o600)
+            let descriptor = open(url.path, O_WRONLY | O_CREAT | O_APPEND | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC, 0o600)
             guard descriptor >= 0 else { return }
-            _ = fchmod(descriptor, 0o600)
             let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
             defer { try? handle.close() }
-            let line = "\(formatter.string(from: date))  \(anonymous.prefix(32_768))\n"
-            if let data = line.data(using: .utf8) { try? handle.write(contentsOf: data) }
+            guard isRegularFile(descriptor) else { return }
+            _ = fchmod(descriptor, 0o600)
+            let message = String(decoding: anonymous.utf8.prefix(maxMessageBytes), as: UTF8.self)
+            let line = "\(formatter.string(from: date))  \(message)\n"
+            try? handle.write(contentsOf: Data(line.utf8))
         }
     }
 
     func flush() { queue.sync {} }
+
+    func snapshot() -> String {
+        queue.sync {
+            [rotatedURL, url].compactMap(readLog).joined()
+        }
+    }
+
+    private func readLog(at url: URL) -> String? {
+        let descriptor = open(url.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+        guard descriptor >= 0 else { return nil }
+        let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+        defer { try? handle.close() }
+        guard isRegularFile(descriptor) else { return nil }
+
+        // Rotation happens before each append, so the last record may exceed the threshold.
+        let limit = maxBytes + maxMessageBytes + 128
+        guard let data = try? handle.read(upToCount: limit + 1) else { return nil }
+        var text = String(decoding: data.prefix(limit), as: UTF8.self)
+        if data.count > limit { text += "\n(event log truncated)\n" }
+        return text
+    }
+
+    private func isRegularFile(_ descriptor: Int32) -> Bool {
+        var info = stat()
+        return fstat(descriptor, &info) == 0 && info.st_mode & S_IFMT == S_IFREG
+    }
 }
 
 func fileLog(_ message: String) {
