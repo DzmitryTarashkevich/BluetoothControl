@@ -82,6 +82,20 @@ command above to run a single scenario:
 The manual checks in [VERIFY.md](../VERIFY.md) cover macOS notification delivery,
 system sleep, and physical Bluetooth behavior.
 
+### README icon alignment
+
+Use `align="absmiddle"` for small inline images in the README, including headings.
+Export the light and dark PNGs with transparent padding, then run these commands
+from the repository root on macOS:
+
+```sh
+swift scripts/align-readme-icons.swift --write
+swift scripts/align-readme-icons.swift --check
+```
+
+The script aligns the visible pixels within each PNG while keeping its size and
+color profile. Check the rendered icons next to the text in both themes.
+
 ## Release
 
 Each released version has a GitHub Release with a universal Mac app ZIP, release notes,

@@ -18,11 +18,11 @@
 
 ## Features
 
-- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-block-dark.png"><img src="docs/images/feature-block-light.png" width="24" height="24" alt=""></picture> [Block auto-connect](#block-auto-connect) for paired devices and connect them only when you want.
-- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-shortcuts-dark.png"><img src="docs/images/feature-shortcuts-light.png" width="24" height="24" alt=""></picture> [Keyboard shortcuts](#keyboard-shortcuts) to toggle connections.
-- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-sleep-dark.png"><img src="docs/images/feature-sleep-light.png" width="24" height="24" alt=""></picture> [Turn Bluetooth off during sleep](#sleep--wake) and reconnect on wake.
-- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-status-dark.png"><img src="docs/images/feature-status-light.png" width="24" height="24" alt=""></picture> [Show status in the menu bar icon](#menu-bar-status).
-- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-stack-inline-dark.png"><img src="docs/images/readme-stack-inline-light.png" width="24" height="24" alt=""></picture> [Action pop-ups](#action-pop-ups) show progress and results for connection and Bluetooth power actions.
+- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-block-dark.png"><img src="docs/images/feature-block-light.png" width="24" height="24" align="absmiddle" alt=""></picture> [Block auto-connect](#block-auto-connect) for paired devices and connect them only when you want.
+- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-shortcuts-dark.png"><img src="docs/images/feature-shortcuts-light.png" width="24" height="24" align="absmiddle" alt=""></picture> [Keyboard shortcuts](#keyboard-shortcuts) to toggle connections.
+- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-sleep-dark.png"><img src="docs/images/feature-sleep-light.png" width="24" height="24" align="absmiddle" alt=""></picture> [Turn Bluetooth off during sleep](#sleep--wake) and reconnect on wake.
+- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-status-dark.png"><img src="docs/images/feature-status-light.png" width="24" height="24" align="absmiddle" alt=""></picture> [Show status in the menu bar icon](#menu-bar-status).
+- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-stack-inline-dark.png"><img src="docs/images/readme-stack-inline-light.png" width="24" height="24" align="absmiddle" alt=""></picture> [Action pop-ups](#action-pop-ups) show progress and results for connection and Bluetooth power actions.
 - A familiar macOS-style UI with extra Bluetooth controls.
 
 ## Install
@@ -32,46 +32,46 @@
    - If macOS blocks the app, open **System Settings → Privacy & Security**, scroll down to **Security**, and click **Open Anyway**. We plan to remove this step with Apple Developer ID signing and notarization.
    - Allow Bluetooth access when prompted.
 3. **Optional:**
-   - Enable **Settings → General →** <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-power-inline-dark.png"><img src="docs/images/readme-power-inline-light.png" width="20" height="20" align="middle" alt=""></picture> **Launch at login** to start Bluetooth Control automatically.
+   - Enable **Settings → General →** <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-power-inline-dark.png"><img src="docs/images/readme-power-inline-light.png" width="20" height="20" align="absmiddle" alt=""></picture> **Launch at login** to start Bluetooth Control automatically.
    - To replace the standard Bluetooth menu bar icon, hold **⌘** and drag it out of the menu bar.
 
 ## Using Bluetooth Control
 
-### <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-block-heading-dark.png"><img src="docs/images/feature-block-heading-light.png" width="32" height="32" align="middle" alt=""></picture>Block auto-connect
+### <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-block-heading-dark.png"><img src="docs/images/feature-block-heading-light.png" width="32" height="32" align="absmiddle" alt=""></picture>Block auto-connect
 
-Hover over a device and click <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-hand-inline-dark.png"><img src="docs/images/readme-hand-inline-light.png" width="20" height="20" align="middle" alt="Block auto-connect"></picture> to block auto-connect. Use the same icon in the menu header to block all devices while preserving individual rules. To connect a blocked device, click its row in the menu or use its shortcut.
+Hover over a device and click <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-hand-inline-dark.png"><img src="docs/images/readme-hand-inline-light.png" width="20" height="20" align="absmiddle" alt="Block auto-connect"></picture> to block auto-connect. Use the same icon in the menu header to block all devices while preserving individual rules. To connect a blocked device, click its row in the menu or use its shortcut.
 
 > **Note:** macOS has no per-device auto-connect switch. Bluetooth Control detects and disconnects unwanted connections just after they start, so a blocked device may connect briefly. Existing connections stay active until they disconnect.
 
-Enable **Settings → General →** <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-bell-inline-dark.png"><img src="docs/images/readme-bell-inline-light.png" width="20" height="20" align="middle" alt=""></picture> **Notify when auto-connect is blocked** to get a notification with **Connect once** after the device disconnects.
+Enable **Settings → General →** <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-bell-inline-dark.png"><img src="docs/images/readme-bell-inline-light.png" width="20" height="20" align="absmiddle" alt=""></picture> **Notify when auto-connect is blocked** to get a notification with **Connect once** after the device disconnects.
 
-### <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-shortcuts-heading-dark.png"><img src="docs/images/feature-shortcuts-heading-light.png" width="32" height="32" align="middle" alt=""></picture>Keyboard Shortcuts
+### <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-shortcuts-heading-dark.png"><img src="docs/images/feature-shortcuts-heading-light.png" width="32" height="32" align="absmiddle" alt=""></picture>Keyboard Shortcuts
 
 In **Settings → Shortcuts**, assign shortcuts to connect devices, toggle Bluetooth, block auto-connect for all devices, or open and close the menu. Shortcuts work without Accessibility permission.
 
 **Keyboard navigation:** In the menu, use ↑/↓ to select a device, Return to connect or disconnect, and Esc to close it.
 
-### <sup><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-sleep-dark.png"><img src="docs/images/feature-sleep-light.png" width="32" height="32" align="middle" alt=""></picture></sup>Sleep & Wake
+### <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-sleep-dark.png"><img src="docs/images/feature-sleep-light.png" width="32" height="32" align="absmiddle" alt=""></picture>Sleep & Wake
 
 In **Settings → Sleep & Wake**, turn Bluetooth off during sleep, restore previous connections, or connect selected devices after wake. All options are off by default and require the app to be running.
 
-Wake connections skip blocked devices unless <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-hand-inline-dark.png"><img src="docs/images/readme-hand-inline-light.png" width="20" height="20" align="middle" alt="Block auto-connect"></picture> **Allow wake connections despite blocking** is enabled. Turning Bluetooth off during sleep may prevent Apple Watch unlock.
+Wake connections skip blocked devices unless <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-hand-inline-dark.png"><img src="docs/images/readme-hand-inline-light.png" width="20" height="20" align="absmiddle" alt="Block auto-connect"></picture> **Allow wake connections despite blocking** is enabled. Turning Bluetooth off during sleep may prevent Apple Watch unlock.
 
-### <sup><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-status-heading-dark.png"><img src="docs/images/feature-status-heading-light.png" width="32" height="32" align="middle" alt=""></picture></sup>Menu bar status
+### <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-status-heading-dark.png"><img src="docs/images/feature-status-heading-light.png" width="32" height="32" align="absmiddle" alt=""></picture>Menu bar status
 
 The menu bar icon shows connection status and warnings. Hover over **Settings → General → Show Bluetooth status in menu bar** to preview its states.
 
-- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-idle-dark.png"><img src="docs/images/readme-idle-light.png" width="36" height="24" align="middle" alt=""></picture> No devices connected
-- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-connected-dark.png"><img src="docs/images/readme-connected-light.png" width="36" height="24" align="middle" alt=""></picture> 2 devices connected
-- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-battery-dark.png"><img src="docs/images/readme-battery-light.png" width="36" height="24" align="middle" alt=""></picture> Low battery
-- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-blocked-dark.png"><img src="docs/images/readme-blocked-light.png" width="36" height="24" align="middle" alt=""></picture> Auto-connect blocked
-- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-off-dark.png"><img src="docs/images/readme-off-light.png" width="36" height="24" align="middle" alt=""></picture> Bluetooth off
-- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-permission-dark.png"><img src="docs/images/readme-permission-light.png" width="36" height="24" align="middle" alt=""></picture> Bluetooth access not allowed
+- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-idle-dark.png"><img src="docs/images/readme-idle-light.png" width="36" height="24" align="absmiddle" alt=""></picture> No devices connected
+- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-connected-dark.png"><img src="docs/images/readme-connected-light.png" width="36" height="24" align="absmiddle" alt=""></picture> 2 devices connected
+- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-battery-dark.png"><img src="docs/images/readme-battery-light.png" width="36" height="24" align="absmiddle" alt=""></picture> Low battery
+- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-blocked-dark.png"><img src="docs/images/readme-blocked-light.png" width="36" height="24" align="absmiddle" alt=""></picture> Auto-connect blocked
+- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-off-dark.png"><img src="docs/images/readme-off-light.png" width="36" height="24" align="absmiddle" alt=""></picture> Bluetooth off
+- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-permission-dark.png"><img src="docs/images/readme-permission-light.png" width="36" height="24" align="absmiddle" alt=""></picture> Bluetooth access not allowed
 
 Warnings replace the count. Hover over the icon to see the count and the devices with low battery or the most recently blocked auto-connect.
 The auto-connect warning clears when the device reconnects through Bluetooth Control, including via **Connect once**.
 
-### <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-stack-inline-dark.png"><img src="docs/images/readme-stack-inline-light.png" width="32" height="32" align="middle" alt=""></picture>Action pop-ups
+### <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-stack-inline-dark.png"><img src="docs/images/readme-stack-inline-light.png" width="32" height="32" align="absmiddle" alt=""></picture>Action pop-ups
 
 Enable **Show action pop-ups** in **Settings → General** for more visibility into background actions triggered by shortcuts or when your Mac wakes.
 
