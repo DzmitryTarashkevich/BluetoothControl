@@ -20,17 +20,25 @@ import IOKit
 final class BatteryReader {
     var onChange: (() -> Void)?
     private var ble: BLEBatteryReader?
-    func reconcile(_ device: IOBluetoothDevice, address: String) {
-        ble?.reconcile(device, address: address)
-    }
     var isBLEAllowed: (String) -> Bool = { _ in false }
     private var probeCache = BatteryProbeCache()
     private let probeRunner = BatteryProbeRunner()
-    func reconcile(_ devices: [IOBluetoothDevice]) {
-        probeCache.reconcile(connected: Set(devices.filter { $0.isConnected() }.map { normalizeAddress($0.addressString) }))
-        for device in devices { reconcile(device, address: normalizeAddress(device.addressString)) }
+    func reconcile(connected: Set<String>, bleConnected: Set<String>) {
+        probeCache.reconcile(connected: connected)
+        ble?.reconcile(connected: bleConnected)
     }
-    func disconnected(_ address: String) { probeCache.disconnect(address) }
+
+    func disconnected(_ address: String) {
+        probeCache.disconnect(address)
+        ble?.invalidate(address)
+        if hidCache.removeValue(forKey: address) != nil { hidCacheAt = .distantPast }
+    }
+
+    func bluetoothPoweredOff() {
+        reconcile(connected: [], bleConnected: [])
+        hidCache.removeAll()
+        hidCacheAt = .distantPast
+    }
     private var hidCache: [String: Int] = [:]
     private var hidCacheAt: Date = .distantPast
     private let hidCacheTTL: TimeInterval = 30
@@ -93,9 +101,13 @@ final class BatteryReader {
         Task { [weak self] in
             let result = await Task.detached(priority: .utility) { runner.read(url) }.value
             guard let self else { return }
-            let levels: [String: BatteryInfo]
-            if case .success(let output) = result { levels = parseBatteryProbe(output) }
-            else { levels = [:]; logEvent(Log.battery, "Battery helper read: \(result)") }
+            let levels: [String: BatteryInfo]?
+            if case .success(let output) = result {
+                levels = parseBatteryProbe(output)
+            } else {
+                levels = nil
+                logEvent(Log.battery, "Battery helper read: \(result)")
+            }
             self.probeCache.finish(levels: levels, at: Date())
             self.onChange?()
         }

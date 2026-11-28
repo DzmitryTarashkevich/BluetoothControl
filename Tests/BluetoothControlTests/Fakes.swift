@@ -8,6 +8,7 @@ final class FakeController: BluetoothControlling {
 
     var devices: [String: Device] = [:]
     var disconnectSucceeds = true
+    var afterDisconnectRequest: (() async -> Void)?
     var probedConnectionStates: [String: Bool] = [:]
     var connectionProbeUnavailable = false
     private(set) var connectionChecks: [Set<String>] = []
@@ -42,10 +43,12 @@ final class FakeController: BluetoothControlling {
     }
     func name(of address: String) -> String { devices[address]?.name ?? address }
 
-    func forceDisconnect(address: String) async -> Bool {
+    func forceDisconnect(address: String, shouldContinue: () -> Bool) async -> BluetoothDisconnectResult {
+        guard !Task.isCancelled, shouldContinue() else { return .cancelled }
         forceDisconnectCalls.append(address)
+        await afterDisconnectRequest?()
         if disconnectSucceeds { devices[address]?.connected = false }
-        return disconnectSucceeds
+        return disconnectSucceeds ? .disconnected : .failed
     }
 
     func observeDisconnect(address: String) { observed.insert(address) }

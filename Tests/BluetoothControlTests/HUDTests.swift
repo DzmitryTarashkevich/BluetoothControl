@@ -73,4 +73,22 @@ struct HUDTests {
         #expect(hud.panel.isVisible)
         hud.panel.orderOut(nil)
     }
+
+    @Test func cancelledWakeCannotCompleteTheManualPopupThatReplacedIt() async throws {
+        let manager = HUDManager()
+        let wakeID = UUID()
+        let hud = manager.begin(key: "device", symbolName: "headphones", deviceName: "Headphones", intent: .connect,
+                                operationID: wakeID)
+        defer { hud.panel.orderOut(nil) }
+        manager.begin(key: "device", symbolName: "headphones", deviceName: "Headphones", intent: .connect)
+
+        manager.complete(key: "device", success: false, operationID: wakeID)
+        try await Task.sleep(for: .milliseconds(1650))
+        #expect(manager.hasHUD(key: "device"))
+        #expect(hud.panel.isVisible)
+
+        manager.complete(key: "device", success: true)
+        try await Task.sleep(for: .milliseconds(1650))
+        #expect(!manager.hasHUD(key: "device"))
+    }
 }

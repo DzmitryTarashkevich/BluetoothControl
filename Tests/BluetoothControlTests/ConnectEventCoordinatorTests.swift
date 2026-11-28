@@ -72,6 +72,103 @@ struct ConnectEventCoordinatorTests {
         #expect(notifier.blocked == [addr])
     }
 
+    @Test func earlyConnectCallbackStillOffersConnectOnceAfterTheLinkSettles() async {
+        coordinator.connectEventReceived(address: addr, name: "Test headset")
+        coordinator.connectEventReceived(address: addr, name: "Test headset")
+        #expect(notifier.blocked.isEmpty)
+
+        controller.setConnected(addr, true)
+        clock.advance(by: coordinator.linkSettleDelay + 0.1)
+        await coordinator.waitForPendingDisconnects()
+
+        #expect(controller.forceDisconnectCalls == [addr])
+        #expect(notifier.blocked == [addr])
+    }
+
+    @Test func notificationSettingIsCheckedWhenAnEarlyConnectionIsConfirmed() async {
+        coordinator.connectEventReceived(address: addr, name: "Test headset")
+        settings.notifyWhenBlocked = false
+        controller.setConnected(addr, true)
+        clock.advance(by: coordinator.linkSettleDelay + 0.1)
+        await coordinator.waitForPendingDisconnects()
+
+        #expect(controller.forceDisconnectCalls == [addr])
+        #expect(notifier.blocked.isEmpty)
+    }
+
+    @Test func disablingGlobalBlockingCancelsAQueuedDisconnect() async {
+        blocklist.setBlocked(false, address: addr)
+        settings.manualOnlyForAll = true
+        controller.setConnected(addr, true)
+        coordinator.connectEventReceived(address: addr, name: "Test headset")
+
+        settings.manualOnlyForAll = false
+        await coordinator.waitForPendingDisconnects()
+
+        #expect(controller.isConnected(addr))
+        #expect(controller.forceDisconnectCalls.isEmpty)
+        #expect(notifier.blocked.isEmpty)
+    }
+
+    @Test func manualIntentCancelsAQueuedDisconnect() async {
+        controller.setConnected(addr, true)
+        coordinator.connectEventReceived(address: addr, name: "Test headset")
+
+        coordinator.noteManualConnect(address: addr)
+        await coordinator.waitForPendingDisconnects()
+
+        #expect(controller.isConnected(addr))
+        #expect(controller.forceDisconnectCalls.isEmpty)
+        #expect(notifier.blocked.isEmpty)
+    }
+
+    @Test func manualConnectWaitsForADisconnectAlreadySentToBluetooth() async {
+        let (disconnectStarted, commandSent) = AsyncStream<Void>.makeStream()
+        let (inFlightDisconnect, commandCompleted) = AsyncStream<Void>.makeStream()
+        controller.afterDisconnectRequest = {
+            commandSent.yield()
+            commandSent.finish()
+            for await _ in inFlightDisconnect { break }
+        }
+        controller.setConnected(addr, true)
+        coordinator.connectEventReceived(address: addr, name: "Test headset")
+        for await _ in disconnectStarted { break }
+
+        let manual = Task {
+            await coordinator.prepareManualConnection(address: addr)
+            return controller.isConnected(addr)
+        }
+        for _ in 0..<100 where !coordinator.permitsBatteryRead(address: addr) {
+            await Task.yield()
+        }
+        #expect(coordinator.permitsBatteryRead(address: addr))
+
+        // A duplicate callback for the old link can consume the allowance that stops
+        // retries. Then the already-issued close ends that session.
+        coordinator.connectEventReceived(address: addr, name: "Test headset")
+        controller.setConnected(addr, false)
+        coordinator.deviceDisconnected(address: addr)
+        #expect(!coordinator.permitsBatteryRead(address: addr))
+        commandCompleted.yield()
+        commandCompleted.finish()
+
+        let connectedWhenPreparingFinished = await manual.value
+        #expect(!connectedWhenPreparingFinished)
+        #expect(coordinator.permitsBatteryRead(address: addr))
+        #expect(controller.forceDisconnectCalls == [addr])
+    }
+
+    @Test func powerOffCancelsAQueuedDisconnectEvenIfTheDeviceStillReportsAConnection() async {
+        controller.setConnected(addr, true)
+        coordinator.connectEventReceived(address: addr, name: "Test headset")
+
+        coordinator.bluetoothPoweredOff()
+        await coordinator.waitForPendingDisconnects()
+
+        #expect(controller.forceDisconnectCalls.isEmpty)
+        #expect(notifier.blocked.isEmpty)
+    }
+
     @Test func allowedDeviceIsLeftAloneAndWatched() async {
         blocklist.setBlocked(false, address: addr)
         await autoConnect()
@@ -100,6 +197,20 @@ struct ConnectEventCoordinatorTests {
         clock.advance(by: 5)
         await autoConnect()
         #expect(controller.forceDisconnectCalls == [addr])
+    }
+
+    @Test func confirmedConnectionConsumesGraceWithoutAConnectEvent() async {
+        coordinator.noteManualConnect(address: addr)
+        controller.setConnected(addr, true)
+        // The transport can confirm success even when its connect notification is missed.
+        coordinator.permitCurrentSession(address: addr, reason: "wake exception")
+
+        controller.setConnected(addr, false)
+        coordinator.deviceDisconnected(address: addr)
+        await autoConnect()
+
+        #expect(controller.forceDisconnectCalls == [addr])
+        #expect(!coordinator.isPermitted(addr))
     }
 
     @Test func debouncedReconnectIsRecheckedNotDropped() async {
@@ -149,6 +260,153 @@ struct ConnectEventCoordinatorTests {
         clock.advance(by: 5)
         await autoConnect()
         #expect(controller.forceDisconnectCalls == [addr])
+    }
+
+    @Test func powerOnSweepBlocksReconnectAfterPowerOffWithoutADisconnectEvent() async {
+        controller.setConnected(addr, true)
+        coordinator.permitCurrentSession(address: addr, reason: "manual")
+
+        controller.setConnected(addr, false)
+        coordinator.bluetoothPoweredOff()
+        #expect(!controller.observed.contains(addr))
+
+        // The device reconnects before the first post-power-on read.
+        controller.setConnected(addr, true)
+        coordinator.sweepBlockedConnected(reason: "power on")
+        await coordinator.waitForPendingDisconnects()
+
+        #expect(controller.forceDisconnectCalls == [addr])
+        #expect(!controller.isConnected(addr))
+    }
+
+    @Test func powerOffEndsAnUnconfirmedManualConnectionAllowance() async {
+        coordinator.noteManualConnect(address: addr)
+        coordinator.bluetoothPoweredOff()
+        await autoConnect()
+
+        #expect(controller.forceDisconnectCalls == [addr])
+        #expect(!coordinator.isPermitted(addr))
+    }
+
+    @Test func earlyWakeConnectionIsKeptForExactlyOneSession() async {
+        let other = "88-c9-e8-fa-73-91"
+        controller.add(other, name: "Unselected headset", connected: true)
+        blocklist.setBlocked(true, address: other)
+        let wake = coordinator.beginWakeAllowance(addresses: [addr])
+
+        controller.setConnected(addr, true)
+        coordinator.connectEventReceived(address: addr, name: "Selected headset")
+        coordinator.sweepBlockedConnected(reason: "wake")
+        await coordinator.waitForPendingDisconnects()
+
+        #expect(controller.isConnected(addr))
+        #expect(!coordinator.isPermitted(addr))
+        #expect(controller.forceDisconnectCalls == [other])
+        let kept = await coordinator.connectWithWakeAllowance(address: addr, id: wake) {
+            controller.isConnected(addr)
+        }
+        #expect(kept)
+        #expect(coordinator.isPermitted(addr))
+
+        controller.setConnected(addr, false)
+        coordinator.deviceDisconnected(address: addr)
+        await autoConnect()
+        #expect(controller.forceDisconnectCalls == [other, addr])
+    }
+
+    @Test func wakeWaitsWhenBluetoothAlreadyReceivedTheDisconnectRequest() async {
+        let (disconnectStarted, commandSent) = AsyncStream<Void>.makeStream()
+        let (inFlightDisconnect, commandCompleted) = AsyncStream<Void>.makeStream()
+        controller.afterDisconnectRequest = {
+            commandSent.yield()
+            commandSent.finish()
+            for await _ in inFlightDisconnect { break }
+        }
+        controller.setConnected(addr, true)
+        coordinator.connectEventReceived(address: addr, name: "Selected headset")
+        for await _ in disconnectStarted { break }
+
+        let wake = coordinator.beginWakeAllowance(addresses: [addr])
+        let (wakeStarted, wakePreparing) = AsyncStream<Void>.makeStream()
+        let restoration = Task {
+            wakePreparing.yield()
+            wakePreparing.finish()
+            return await coordinator.connectWithWakeAllowance(address: addr, id: wake) {
+                #expect(!controller.isConnected(addr))
+                controller.setConnected(addr, true)
+                return true
+            }
+        }
+        for await _ in wakeStarted { break }
+        commandCompleted.yield()
+        commandCompleted.finish()
+
+        #expect(await restoration.value)
+        #expect(coordinator.isPermitted(addr))
+        #expect(controller.isConnected(addr))
+        #expect(controller.forceDisconnectCalls == [addr])
+    }
+
+    @Test func cancelledWakeRechecksItsLinkWithoutClearingAManualAllowance() async {
+        let other = "88-c9-e8-fa-73-91"
+        controller.add(other)
+        blocklist.setBlocked(true, address: other)
+        coordinator.noteManualConnect(address: other)
+        let wake = coordinator.beginWakeAllowance(addresses: [addr, other])
+        controller.setConnected(addr, true)
+        coordinator.connectEventReceived(address: addr, name: "Selected headset")
+        await coordinator.waitForPendingDisconnects()
+        #expect(controller.forceDisconnectCalls.isEmpty)
+
+        coordinator.endWakeAllowance(wake)
+        clock.advance(by: coordinator.linkSettleDelay + 0.1)
+        await coordinator.waitForPendingDisconnects()
+
+        #expect(controller.forceDisconnectCalls == [addr])
+        #expect(coordinator.permitsBatteryRead(address: other))
+        #expect(!coordinator.isPermitted(addr))
+    }
+
+    @Test func cancelledWakeDoesNotPermitALateConnectionResult() async {
+        let (started, startedSignal) = AsyncStream<Void>.makeStream()
+        let (completion, completeSignal) = AsyncStream<Void>.makeStream()
+        let wake = coordinator.beginWakeAllowance(addresses: [addr])
+        let connection = Task {
+            await coordinator.connectWithWakeAllowance(address: addr, id: wake) {
+                startedSignal.yield()
+                startedSignal.finish()
+                for await _ in completion { break }
+                controller.setConnected(addr, true)
+                return true
+            }
+        }
+        for await _ in started { break }
+
+        coordinator.endWakeAllowance(wake)
+        completeSignal.yield()
+        completeSignal.finish()
+
+        #expect(await connection.value == false)
+        #expect(!coordinator.isPermitted(addr))
+        clock.advance(by: coordinator.linkSettleDelay + 0.1)
+        await coordinator.waitForPendingDisconnects()
+        #expect(controller.forceDisconnectCalls == [addr])
+    }
+
+    @Test func oldWakeCleanupCannotClearANewerAllowance() async {
+        let oldWake = coordinator.beginWakeAllowance(addresses: [addr])
+        coordinator.endWakeAllowance(oldWake)
+        let newWake = coordinator.beginWakeAllowance(addresses: [addr])
+        coordinator.endWakeAllowance(oldWake)
+        controller.setConnected(addr, true)
+        coordinator.connectEventReceived(address: addr, name: "Selected headset")
+        await coordinator.waitForPendingDisconnects()
+        let confirmed = await coordinator.connectWithWakeAllowance(address: addr, id: newWake) {
+            controller.isConnected(addr)
+        }
+        #expect(confirmed)
+        #expect(coordinator.isPermitted(addr))
+        #expect(controller.forceDisconnectCalls.isEmpty)
     }
 
     @Test func wakeSweepRespectsProtectedConnections() async {
@@ -231,13 +489,48 @@ struct ConnectEventCoordinatorTests {
 
     @Test func failedDisconnectIsRetried() async {
         controller.disconnectSucceeds = false
+        controller.afterDisconnectRequest = {
+            #expect(notifier.blocked.isEmpty)
+            #expect(controller.isConnected(addr))
+        }
         await autoConnect()
         #expect(coordinator.pendingRecheckCount == 1)
+        #expect(notifier.blocked.isEmpty)
         controller.disconnectSucceeds = true
         clock.advance(by: coordinator.failedDisconnectRetryDelay + 0.1)
         await coordinator.waitForPendingDisconnects()
         #expect(controller.forceDisconnectCalls.count == 2)
         #expect(!controller.isConnected(addr))
+        #expect(notifier.blocked == [addr])
+        controller.afterDisconnectRequest = nil
+    }
+
+    @Test func sweepCompletingAnEventRetryStillOffersConnectOnceOnlyOnce() async {
+        controller.disconnectSucceeds = false
+        await autoConnect()
+        #expect(notifier.blocked.isEmpty)
+
+        controller.disconnectSucceeds = true
+        coordinator.sweepBlockedConnected(reason: "periodic")
+        await coordinator.waitForPendingDisconnects()
+        clock.advance(by: coordinator.failedDisconnectRetryDelay + 0.1)
+        await coordinator.waitForPendingDisconnects()
+
+        #expect(notifier.blocked == [addr])
+        #expect(controller.forceDisconnectCalls == [addr, addr])
+    }
+
+    @Test func followUpCanConfirmADisconnectWithoutSendingASecondClose() async {
+        controller.disconnectSucceeds = false
+        await autoConnect()
+        #expect(notifier.blocked.isEmpty)
+
+        controller.probedConnectionStates[addr] = false
+        clock.advance(by: coordinator.failedDisconnectRetryDelay + 0.1)
+        await coordinator.waitForPendingDisconnects()
+
+        #expect(notifier.blocked == [addr])
+        #expect(controller.forceDisconnectCalls == [addr])
     }
 
     @Test func stateChangeEmittedForEveryConnectEvent() async {

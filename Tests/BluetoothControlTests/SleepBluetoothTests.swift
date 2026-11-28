@@ -35,4 +35,27 @@ struct SleepBluetoothTests {
         settings.disableBluetoothDuringSleep = true
         #expect(Settings(defaults: defaults).disableBluetoothDuringSleep)
     }
+
+    @Test func secondSleepSupersedesAnUnconfirmedPowerRestore() {
+        var powerChanges: [Bool] = []
+        let policy = SleepBluetoothCoordinator { powerChanges.append($0) }
+
+        policy.sleep(enabled: true, poweredOn: true, canToggle: true)
+        policy.wake()
+        policy.sleep(enabled: true, poweredOn: false, pendingPower: true, canToggle: true)
+        #expect(powerChanges == [false, true, false])
+
+        policy.wake()
+        #expect(powerChanges == [false, true, false, true])
+    }
+
+    @Test func powerOffRequestedBeforeSleepIsNotReversedOnWake() {
+        var powerChanges: [Bool] = []
+        let policy = SleepBluetoothCoordinator { powerChanges.append($0) }
+
+        policy.sleep(enabled: true, poweredOn: true, pendingPower: false, canToggle: true)
+        policy.wake()
+
+        #expect(powerChanges.isEmpty)
+    }
 }

@@ -2,6 +2,11 @@ import Foundation
 import IOBluetooth
 import os
 
+struct DisconnectNotificationIdentity: @unchecked Sendable {
+    // Retain the object across the actor hop for identity comparison only.
+    let notification: IOBluetoothUserNotification
+}
+
 /// Thin wrapper around IOBluetooth: enumerate paired devices, observe connections,
 /// and force-disconnect with a retry loop.
 ///
@@ -55,18 +60,26 @@ final class BluetoothController: NSObject, BluetoothControlling {
             log.error("pairedDevices() returned nil — entitlement/TCC not applied?")
             return []
         }
-        batteryReader.reconcile(devices)
-        return devices.map {
-            let address = normalizeAddress($0.addressString)
-            let connected = connectionState(of: $0, address: address)
-            let classicKind = DeviceKind.from(major: Int($0.deviceClassMajor), minor: Int($0.deviceClassMinor))
+        let snapshots = devices.map { device in
+            let address = normalizeAddress(device.addressString)
+            let local = device.isConnected()
+            let connected = connectionState(address: address, local: local)
+            return (device: device, address: address, connected: connected, local: local)
+        }
+        let connected = snapshots.lazy.filter(\.connected)
+        // BLE must also see a local live link before attaching its own reader.
+        batteryReader.reconcile(connected: Set(connected.map(\.address)),
+                                bleConnected: Set(connected.filter(\.local).map(\.address)))
+        return snapshots.map { snapshot in
+            let (device, address, connected, _) = snapshot
+            let classicKind = DeviceKind.from(major: Int(device.deviceClassMajor), minor: Int(device.deviceClassMinor))
             let kind = classicKind == .unknown ? hidKindReader.kind(for: address) : classicKind
             return PairedDevice(
                 address: address,
-                name: visibleName(of: $0),
+                name: visibleName(of: device),
                 isConnected: connected,
                 kind: kind,
-                battery: includeBattery && connected ? batteryReader.battery(for: $0, address: address) : nil)
+                battery: includeBattery && connected ? batteryReader.battery(for: device, address: address) : nil)
         }
     }
 
@@ -83,14 +96,13 @@ final class BluetoothController: NSObject, BluetoothControlling {
 
     func isConnected(_ address: String) -> Bool {
         guard let device = device(forAddress: address) else { return false }
-        return connectionState(of: device, address: normalizeAddress(address))
+        return connectionState(address: normalizeAddress(address), local: device.isConnected())
     }
 
-    private func connectionState(of device: IOBluetoothDevice, address: String) -> Bool {
-        let connected = device.isConnected()
-        guard let verified = connectionOverrides[address] else { return connected }
+    private func connectionState(address: String, local: Bool) -> Bool {
+        guard let verified = connectionOverrides[address] else { return local }
         let verifiedConnected = verified == .connected
-        if connected == verifiedConnected { connectionOverrides[address] = nil }
+        if local == verifiedConnected { connectionOverrides[address] = nil }
         return verifiedConnected
     }
 
@@ -113,6 +125,7 @@ final class BluetoothController: NSObject, BluetoothControlling {
             for (address, state) in results {
                 connectionOverrides[address] = state
                 if state == .connected { observeDisconnect(address: address) }
+                if state == .disconnected { batteryReader.disconnected(address) }
             }
             return results
         }
@@ -120,9 +133,10 @@ final class BluetoothController: NSObject, BluetoothControlling {
         return await probe.value
     }
 
-    func invalidateConnectionStates() {
+    func bluetoothPoweredOff() {
         connectionOverrides.removeAll()
         connectionProbe?.cancel()
+        batteryReader.bluetoothPoweredOff()
     }
 
     private func readConnectionStates() async -> [String: BluetoothConnectionState] {
@@ -227,64 +241,69 @@ final class BluetoothController: NSObject, BluetoothControlling {
 
     /// Like `handleAnyConnect`, IOBluetooth invokes this off the main thread, so it
     /// is `nonisolated` and hops to the main actor before touching our state.
-    /// `unregister()` is safe to call here (the notification object is what fired).
     @objc private nonisolated func handleDisconnect(_ notification: IOBluetoothUserNotification,
                                                     device: IOBluetoothDevice) {
         let address = normalizeAddress(device.addressString)
-        notification.unregister()
+        let fired = DisconnectNotificationIdentity(notification: notification)
         Task { @MainActor in
-            disconnectNotifications[address] = nil
+            guard disconnectNotifications[address] === fired.notification else { return }
+            forgetDisconnectObserver(address: address)
             connectionOverrides[address] = nil
             if connectionProbe != nil { changesDuringProbe.insert(address) }
             logEvent(Log.connect, "DISCONNECT event — [\(diagnosticDeviceID(address))]")
-            batteryReader.disconnected(address)
             coordinator?.deviceDisconnected(address: address)
         }
     }
 
-    /// Drop a disconnect watch whose device is already gone (its notification may have
-    /// been missed), so `observeDisconnect` can re-arm it on the next connection.
+    /// Clear the ended link's observer and battery snapshot, including when its disconnect
+    /// notification was missed. The next connection can register a fresh observer.
     func forgetDisconnectObserver(address: String) {
-        disconnectNotifications.removeValue(forKey: normalizeAddress(address))?.unregister()
+        let key = normalizeAddress(address)
+        disconnectNotifications.removeValue(forKey: key)?.unregister()
+        batteryReader.disconnected(key)
     }
 
     // MARK: - Disconnect (with retry)
 
     /// Force-disconnect, retrying because a single `closeConnection()` often returns
-    /// success without dropping the link (observed on macOS 26.5). Returns whether the
-    /// device actually ended up disconnected.
-    @discardableResult
-    func forceDisconnect(address: String) async -> Bool {
+    /// success without dropping the link (observed on macOS 26.5). Recheck permission
+    /// before each native close so an earlier request cannot override a later choice.
+    func forceDisconnect(address: String, shouldContinue: () -> Bool = { true }) async -> BluetoothDisconnectResult {
+        guard !Task.isCancelled, shouldContinue() else { return .cancelled }
         guard let dev = device(forAddress: address) else {
             log.error("forceDisconnect: device \(diagnosticDeviceID(address), privacy: .public) not found")
-            return false
+            return .failed
         }
         let key = normalizeAddress(address)
         if !isConnected(key) {
-            switch await freshConnectionState(address: key) {
-            case .disconnected: return true
-            case .unknown: return false
+            let state = await freshConnectionState(address: key)
+            guard !Task.isCancelled else { return .cancelled }
+            switch state {
+            case .disconnected: return .disconnected
+            case .unknown: return .failed
             case .connected: break
             }
         }
         let started = ContinuousClock.now
-        for attempt in 1...maxDisconnectAttempts {
+        return await retryDisconnect(attempts: maxDisconnectAttempts, shouldContinue: shouldContinue) { attempt in
             let rc = dev.closeConnection()
-            try? await Task.sleep(for: disconnectSettleDelay)
-            switch await freshConnectionState(address: key) {
+            do { try await Task.sleep(for: disconnectSettleDelay) } catch { return .unknown }
+            let state = await freshConnectionState(address: key)
+            switch state {
             case .disconnected:
                 logEvent(Log.connect, "closeConnection [\(key)] dropped after \(attempt) attempt(s), "
                     + "\(Self.ms(ContinuousClock.now - started))ms")
-                return true
             case .unknown:
-                return false
+                break
             case .connected:
                 log.debug("closeConnection attempt \(attempt) rc=\(rc) still connected")
+                if attempt == maxDisconnectAttempts {
+                    logEvent(Log.connect, "closeConnection [\(key)] FAILED after \(attempt) attempts, "
+                        + "\(Self.ms(ContinuousClock.now - started))ms")
+                }
             }
+            return state
         }
-        logEvent(Log.connect, "closeConnection [\(address)] FAILED after \(maxDisconnectAttempts) attempts, "
-            + "\(Self.ms(ContinuousClock.now - started))ms")
-        return false
     }
 
     // MARK: - Manual ops
@@ -302,7 +321,7 @@ final class BluetoothController: NSObject, BluetoothControlling {
         guard let dev = device(forAddress: address) else { return false }
         // The coordinator must already have a grace window for this address (set by
         // the caller) so the resulting connect event isn't treated as auto-connect.
-        if dev.isConnected() { return true }
+        if isConnected(address) { return true }
         let rc = await btOpenConnection(dev)
         // The success callback can precede isConnected() becoming true by hundreds of ms.
         // Wait briefly for the link state rather than reporting an immediate false failure.
@@ -366,7 +385,7 @@ final class BluetoothController: NSObject, BluetoothControlling {
     @discardableResult
     func manualDisconnect(address: String) async -> Bool {
         logEvent(Log.connect, "MANUAL disconnect [\(normalizeAddress(address))]")
-        return await forceDisconnect(address: address)
+        return await forceDisconnect(address: address) == .disconnected
     }
 
     private static func ms(_ d: Duration) -> Int {

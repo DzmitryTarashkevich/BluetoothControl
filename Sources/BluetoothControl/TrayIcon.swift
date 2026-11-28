@@ -4,32 +4,51 @@ import AppKit
 enum TrayState: CaseIterable {
     case unauthorized      // no Bluetooth permission: the app can't see or block anything
     case off               // controller powered off
-    case blockedRecently   // an auto-connect was just intercepted (transient)
+    case blockedRecently   // a blocked auto-connect was just disconnected (transient)
     case lowBattery        // a connected device is at or below BatteryInfo.lowThreshold
     case connected         // at least one device connected
     case idle              // on, nothing connected
 
-    func accessibilityDescription(connectedCount: Int) -> String {
+    func accessibilityDescription(connectedCount: Int, affectedDevices: [String] = []) -> String {
         let count = countSuffix(connectedCount)
         switch self {
         case .unauthorized:    return "Bluetooth Control — Bluetooth access not allowed"
         case .off:             return "Bluetooth Control — Bluetooth off"
-        case .blockedRecently: return "Bluetooth Control — auto-connect blocked" + count
-        case .lowBattery:      return "Bluetooth Control — low battery" + count
+        case .blockedRecently, .lowBattery:
+            return "Bluetooth Control — " + warning(affectedDevices: affectedDevices) + count
         case .connected:       return "Bluetooth Control" + count
-        case .idle:            return "Bluetooth Control"
+        case .idle:            return "Bluetooth Control — No devices connected"
         }
     }
 
-    func toolTip(connectedCount: Int) -> String {
+    func toolTip(connectedCount: Int, affectedDevices: [String] = []) -> String {
         let count = countSuffix(connectedCount)
         switch self {
-        case .unauthorized:    return "Bluetooth access not allowed — grant it in System Settings › Privacy & Security"
-        case .off:             return "Bluetooth is off"
-        case .blockedRecently: return "Blocked an auto-connect" + count
-        case .lowBattery:      return "A connected device has low battery" + count
+        case .unauthorized:    return "Bluetooth access not allowed — allow it in System Settings › Privacy & Security."
+        case .off:             return "Bluetooth off"
+        case .blockedRecently, .lowBattery:
+            return warning(affectedDevices: affectedDevices) + count
         case .connected:       return "Bluetooth Control" + count
-        case .idle:            return "Bluetooth Control"
+        case .idle:            return "Bluetooth Control — No devices connected"
+        }
+    }
+
+    private func warning(affectedDevices: [String]) -> String {
+        let status = self == .lowBattery ? "Low battery" : "Auto-connect blocked"
+        return affectedDevices.isEmpty ? status : status + ": " + affectedDevices.joined(separator: ", ")
+    }
+
+    func affectedDevices(in connectedDevices: [BTDevice], lastBlockedName: String?) -> [String] {
+        switch self {
+        case .blockedRecently:
+            return lastBlockedName.map { [$0] } ?? []
+        case .lowBattery:
+            return connectedDevices.compactMap { device -> String? in
+                guard device.battery?.isLow == true, !device.name.isEmpty, device.name != device.address else { return nil }
+                return device.name
+            }
+        default:
+            return []
         }
     }
 

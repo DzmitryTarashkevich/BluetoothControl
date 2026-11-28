@@ -38,7 +38,7 @@ In the menu, use ↑/↓ to select a device, Return to connect or disconnect, an
 
 Hover over a device and click <img src="docs/images/auto-connect-control.png" width="20" height="20" alt="the stop-hand icon"> **Block auto-connect**. Click the device name or use its shortcut to connect or disconnect it yourself. The stop-hand icon in the header is **Block auto-connect for all devices**. Click it again to return to your individual rules.
 
-Turn on **General → Notify when auto-connect is blocked** to get a notification with **Connect once**. That action connects the device for the current session and keeps auto-connect blocked for future connections.
+Turn on **General → Notify when auto-connect is blocked** to get a notification with **Connect once** after the device disconnects. That action connects the device for the current session and keeps auto-connect blocked for future connections.
 
 > macOS has no per-device auto-connect switch. Bluetooth Control detects and drops unwanted connections just after they start, so a blocked device may connect briefly. Turning on blocking leaves an existing connection active until it disconnects. To connect a blocked device yourself, use Bluetooth Control.
 
@@ -62,7 +62,7 @@ These settings are off by default and work while the app is running. The two wak
 
 ### Menu bar status
 
-The number on the icon shows your connected devices. A warning appears for low battery or when the app blocks an auto-connect attempt. In **General**, hover over **Show Bluetooth status in menu bar** to see examples, including Bluetooth off; move the pointer away to return to the current status. Switch it off for a plain icon.
+The number on the icon shows your connected devices. A warning appears for low battery or when the app blocks an auto-connect attempt. In **General**, hover over **Show Bluetooth status in menu bar** to see examples, including Bluetooth off; move the pointer away to return to the current status. Switch it off for a plain icon. Hover over the icon to see the count and the devices with low battery or the most recently blocked auto-connect. The auto-connect warning clears when the device reconnects through Bluetooth Control, including via **Connect once**.
 
 **General → Show action pop-ups** gives you on-screen feedback when a shortcut or a wake connection runs.
 

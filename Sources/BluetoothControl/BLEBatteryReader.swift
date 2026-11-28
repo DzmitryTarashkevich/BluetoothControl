@@ -182,7 +182,7 @@ final class BLEBatteryReader: NSObject, @preconcurrency CBCentralManagerDelegate
         }
     }
 
-    private func invalidate(_ address: String) {
+    func invalidate(_ address: String) {
         state.disconnect(address: address)
         lastAttempt.removeValue(forKey: address)
         disconnectWatchers.removeValue(forKey: address)?.unregister()
@@ -201,16 +201,16 @@ final class BLEBatteryReader: NSObject, @preconcurrency CBCentralManagerDelegate
             }
         }
     }
-    func reconcile(_ device: IOBluetoothDevice, address: String) {
-        let key = normalizeAddress(address)
-        if !eligible(device, address: key) { invalidate(key) }
+    func reconcile(connected: Set<String>) {
+        for address in Array(disconnectWatchers.keys) where !connected.contains(address) || !isAllowed(address) {
+            invalidate(address)
+        }
     }
     @objc private nonisolated func disconnected(_ notification: IOBluetoothUserNotification, device: IOBluetoothDevice) {
         let address = normalizeAddress(device.addressString)
-        let token = ObjectIdentifier(notification)
+        let fired = DisconnectNotificationIdentity(notification: notification)
         Task { @MainActor [weak self] in
-            guard let self, let watcher = self.disconnectWatchers[address],
-                  ObjectIdentifier(watcher) == token else { return }
+            guard let self, self.disconnectWatchers[address] === fired.notification else { return }
             self.invalidate(address)
             self.onChange?()
         }

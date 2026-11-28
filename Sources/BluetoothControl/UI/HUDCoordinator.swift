@@ -33,12 +33,13 @@ final class HUDCoordinator {
     /// Show a connect/disconnect toast for `device`. Intent is derived from its current
     /// state: connected → disconnect, otherwise connect (a connect auto-powers Bluetooth on
     /// first, but it's still a "connect"). No-op when the device is nil or the HUD is off.
-    func showDeviceHUD(for device: BTDevice?) {
+    func showDeviceHUD(for device: BTDevice?, wakeID: UUID? = nil) {
         guard settings.showHotkeyHUD, let device else { return }
         manager.begin(key: device.address,
                       symbolName: device.symbolName,
                       deviceName: device.name,
-                      intent: device.isConnected ? .disconnect : .connect)
+                      intent: device.isConnected ? .disconnect : .connect,
+                      operationID: wakeID)
     }
 
     /// Show the Bluetooth power toast. `currentlyOn` is the state we're toggling away from.
@@ -61,9 +62,9 @@ final class HUDCoordinator {
 
     // MARK: - Complete (called from AppState's hooks)
 
-    /// Route a finished device connect/disconnect to its toast (keyed by address).
-    func deviceActionCompleted(address: String, success: Bool) {
-        manager.complete(key: address, success: success)
+    /// Route a finished device action to the pop-up for the same manual or wake request.
+    func deviceActionCompleted(address: String, success: Bool, wakeID: UUID?) {
+        manager.complete(key: address, success: success, operationID: wakeID)
     }
 
     /// The Bluetooth power state settled; complete its toast (success) and cancel the

@@ -22,7 +22,7 @@ protocol BluetoothControlling: AnyObject {
     /// A missing or inconclusive reading is unknown. The display can retain its last observation.
     func refreshConnectionStates(addresses: Set<String>) async -> [String: BluetoothConnectionState]
     func name(of address: String) -> String
-    func forceDisconnect(address: String) async -> Bool
+    func forceDisconnect(address: String, shouldContinue: () -> Bool) async -> BluetoothDisconnectResult
     /// One-shot watch for the device's next disconnect.
     func observeDisconnect(address: String)
     func forgetDisconnectObserver(address: String)

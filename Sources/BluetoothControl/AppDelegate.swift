@@ -84,6 +84,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 logEvent(Log.core, "SLEEP notification — connection snapshot captured")
                 self.sleepBluetooth.sleep(enabled: self.settings.disableBluetoothDuringSleep,
                                           poweredOn: self.power.isPoweredOn,
+                                          pendingPower: self.power.pendingPowerTarget,
                                           canToggle: self.power.canTogglePower)
                 logEvent(Log.core, "SLEEP notification — power request finished")
             }
@@ -92,12 +93,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .sink { [weak self] in
                 guard let self else { return }
                 logEvent(Log.core, "WAKE notification — restore request started")
+                self.appState.prepareWakeConnections()
                 self.sleepBluetooth.wake()
                 logEvent(Log.core, "WAKE notification — restore request finished")
             }
             .store(in: &cancellables)
 
-        wakeObserver.wakes
+        wakeObserver.settledWakes
             .sink { [weak self] in
                 guard let self else { return }
                 logEvent(Log.core, "WAKE — re-arming notifications and sweeping")
@@ -105,7 +107,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self.controller.startObservingConnections()
                 if self.power.isPoweredOn { self.coordinator.sweepBlockedConnected(reason: "wake") }
                 self.appState.refresh()
-                self.appState.connectSelectedAfterWake()
+                self.appState.connectAfterWake()
             }
             .store(in: &cancellables)
         wakeObserver.start()
@@ -168,7 +170,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .sink { [weak self] in self?.hud.showBluetoothHUD(currentlyOn: false) }
             .store(in: &cancellables)
         appState.wakeConnectionStarted
-            .sink { [weak self] device in self?.hud.showDeviceHUD(for: device) }
+            .sink { [weak self] start in self?.hud.showDeviceHUD(for: start.device, wakeID: start.id) }
             .store(in: &cancellables)
         appState.wakeConnectionsPaused
             .sink { [weak self] in self?.hud.showWakePaused() }
@@ -176,7 +178,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         appState.actionCompleted
             .sink { [weak self] result in self?.hud.deviceActionCompleted(address: result.address,
-                                                                          success: result.success) }
+                                                                          success: result.success,
+                                                                          wakeID: result.wakeID) }
             .store(in: &cancellables)
 
         appState.bluetoothPowerChanged
@@ -188,8 +191,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     self.scheduleSweep(after: .seconds(3), reason: "power on")
                 } else {
                     self.sweepTask?.cancel()
-                    self.coordinator.cancelSweep()
-                    self.controller.invalidateConnectionStates()
+                    self.coordinator.bluetoothPoweredOff()
+                    self.controller.bluetoothPoweredOff()
                 }
             }
             .store(in: &cancellables)
@@ -371,16 +374,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             button.target = self
         }
         statusItem = item
-        appState.$trayState
-            .combineLatest(appState.$devices.map { $0.filter(\.isConnected).count },
-                           settings.$dynamicTrayIcon)
-            .removeDuplicates { previous, next in
-                previous.0 == next.0 && previous.1 == next.1 && previous.2 == next.2
+        let inputs = Publishers.CombineLatest4(
+            appState.$trayState, appState.$devices, settings.$dynamicTrayIcon, appState.$recentlyBlockedDevice)
+        inputs.map { input -> TrayPresentation in
+                let (state, devices, dynamic, blockedDevice) = input
+                let connected: [BTDevice] = devices.filter { $0.isConnected }
+                return TrayPresentation(state: state, connectedCount: connected.count, dynamic: dynamic,
+                                        names: state.affectedDevices(in: connected, lastBlockedName: blockedDevice?.name))
             }
-            .sink { [weak self] state, connectedCount, dynamic in
-                self?.updateTrayIcon(state, connectedCount: connectedCount, dynamic: dynamic)
+            .removeDuplicates()
+            .sink { [weak self] presentation in
+                self?.updateTrayIcon(presentation.state, connectedCount: presentation.connectedCount,
+                                     dynamic: presentation.dynamic, affectedDevices: presentation.names)
             }
             .store(in: &cancellables)
+    }
+
+    private struct TrayPresentation: Equatable {
+        let state: TrayState
+        let connectedCount: Int
+        let dynamic: Bool
+        let names: [String]
     }
 
     /// The SwiftUI menu hosted via NSHostingView — not NSPopover. Flush, arrow-less look;
@@ -448,13 +462,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Menu-bar icon for the current state (see `TrayIcon`); template-rendered so it
     /// adapts to light/dark menu bars.
-    private func updateTrayIcon(_ state: TrayState, connectedCount: Int, dynamic: Bool) {
+    private func updateTrayIcon(_ state: TrayState, connectedCount: Int, dynamic: Bool, affectedDevices: [String]) {
         guard let button = statusItem?.button else { return }
-        button.image = TrayIcon.image(for: state, connectedCount: connectedCount, dynamic: dynamic)
-        button.toolTip = dynamic ? state.toolTip(connectedCount: connectedCount) : "Bluetooth Control"
-        button.setAccessibilityLabel(dynamic
-            ? state.accessibilityDescription(connectedCount: connectedCount)
-            : "Bluetooth Control")
+        let label = dynamic
+            ? state.accessibilityDescription(connectedCount: connectedCount, affectedDevices: affectedDevices)
+            : "Bluetooth Control"
+        let image = TrayIcon.image(for: state, connectedCount: connectedCount, dynamic: dynamic)
+        image?.accessibilityDescription = label
+        button.image = image
+        button.toolTip = dynamic
+            ? state.toolTip(connectedCount: connectedCount, affectedDevices: affectedDevices)
+            : "Bluetooth Control"
+        button.setAccessibilityLabel(label)
         if dynamic { log.info("Tray state \(String(describing: state), privacy: .public)") }
     }
 

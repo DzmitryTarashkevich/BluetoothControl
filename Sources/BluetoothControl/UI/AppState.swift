@@ -19,6 +19,9 @@ final class AppState: ObservableObject {
     }
     let canTogglePower: Bool
     @Published private(set) var trayState: TrayState = .idle
+    @Published private(set) var recentlyBlockedDevice: BlockedDevice? {
+        didSet { updateTrayState() }
+    }
     @Published private(set) var loginItemStatus: LoginItem.Status
     @Published private(set) var loginItemError: String?
     /// Hotkey actions the system refused to register (mirrored from HotKeyCenter).
@@ -34,15 +37,20 @@ final class AppState: ObservableObject {
 
     enum Command { case openSettings, openBluetoothSettings, openPrivacySettings }
 
+    struct BlockedDevice {
+        let address: String
+        let name: String?
+    }
+
     /// UI-originated requests the app shell (AppDelegate) carries out.
     let commands = PassthroughSubject<Command, Never>()
     /// Requests a panel size refresh after the settings disclosure changes.
     let menuLayoutChanged = PassthroughSubject<Void, Never>()
-    /// A connect/disconnect finished: (address, reached the expected state).
-    let actionCompleted = PassthroughSubject<(address: String, success: Bool), Never>()
+    /// A connect/disconnect finished. Wake operations identify the specific pop-up they started.
+    let actionCompleted = PassthroughSubject<(address: String, success: Bool, wakeID: UUID?), Never>()
     /// Wake connections use the same status pop-up as device shortcuts.
     let wakeBluetoothPowerRequested = PassthroughSubject<Void, Never>()
-    let wakeConnectionStarted = PassthroughSubject<BTDevice, Never>()
+    let wakeConnectionStarted = PassthroughSubject<(device: BTDevice, id: UUID), Never>()
     let wakeConnectionsPaused = PassthroughSubject<Void, Never>()
     /// The Bluetooth power state actually changed (settled).
     let bluetoothPowerChanged = PassthroughSubject<Bool, Never>()
@@ -58,14 +66,12 @@ final class AppState: ObservableObject {
     private var refreshTimer: Timer?
     private let deviceOperations = DeviceOperationRunner()
     private var wakeTask: Task<Void, Never>?
-    private var sleepSnapshot: (powered: Bool, connected: Set<String>)?
+    private var wakeAllowanceID: UUID?
+    private var wakeCycle = WakeConnectionCycle.idle
     @Published private(set) var wakeSelectionNotice: String?
     private var wakeNoticeTask: Task<Void, Never>?
 
 
-    /// When the last auto-connect was intercepted; drives the transient tray badge.
-    private var lastBlockedAt: Date?
-    private let blockedBadgeDuration: TimeInterval = 8
     private var blockedBadgeTask: Task<Void, Never>?
 
     init(controller: BluetoothController, blocklist: Blocklist,
@@ -91,13 +97,16 @@ final class AppState: ObservableObject {
         coordinator.events
             .sink { [weak self] event in
                 guard let self else { return }
-                if case .blocked = event { self.noteBlocked() }
                 self.refresh()
+                if case let .blocked(address, name) = event {
+                    self.noteBlocked(address: address, name: name == address || name.isEmpty ? nil : name)
+                }
             }
             .store(in: &cancellables)
         notifier.connectOnceRequests
             .sink { [weak self] address in
-                guard let self, let device = self.devices.first(where: { $0.address == normalizeAddress(address) }), !device.isConnected else { return }
+                guard let self,
+                      let device = self.devices.first(where: { $0.address == normalizeAddress(address) }) else { return }
                 self.connect(device)
             }.store(in: &cancellables)
 
@@ -193,16 +202,21 @@ final class AppState: ObservableObject {
         }
     }
 
-    /// An auto-connect was intercepted: show the transient tray badge.
-    private func noteBlocked() {
-        lastBlockedAt = Date()
-        updateTrayState()
+    /// A blocked auto-connect was disconnected: show the transient tray badge.
+    private func noteBlocked(address: String, name: String?) {
+        recentlyBlockedDevice = BlockedDevice(address: address, name: name)
         blockedBadgeTask?.cancel()
-        blockedBadgeTask = Task { [weak self, blockedBadgeDuration] in
-            try? await Task.sleep(for: .seconds(blockedBadgeDuration))
+        blockedBadgeTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(8))
             guard !Task.isCancelled else { return }
-            self?.updateTrayState()
+            self?.clearBlockedBadge()
         }
+    }
+
+    private func clearBlockedBadge() {
+        blockedBadgeTask?.cancel()
+        blockedBadgeTask = nil
+        recentlyBlockedDevice = nil
     }
 
     private func updateTrayState() {
@@ -211,7 +225,7 @@ final class AppState: ObservableObject {
             state = .unauthorized
         } else if !bluetoothPoweredOn {
             state = .off
-        } else if let at = lastBlockedAt, Date().timeIntervalSince(at) < blockedBadgeDuration {
+        } else if recentlyBlockedDevice != nil {
             state = .blockedRecently
         } else if devices.contains(where: { $0.isConnected && $0.battery?.isLow == true }) {
             state = .lowBattery
@@ -287,21 +301,32 @@ final class AppState: ObservableObject {
 
     func captureSleepConnections() {
         cancelWakeConnections()
-        // A duplicate sleep notification must not replace the pre-sleep snapshot.
-        guard sleepSnapshot == nil else { return }
-        let connected = power.isPoweredOn ? Set(controller.enumeratePaired().filter(\.isConnected).map(\.address)) : []
-        sleepSnapshot = (power.isPoweredOn, connected)
+        wakeCycle.sleep(connected: power.isPoweredOn
+            ? Set(controller.enumeratePaired(includeBattery: false).filter(\.isConnected).map(\.address))
+            : [])
     }
 
-    func connectSelectedAfterWake() {
-        guard let snapshot = sleepSnapshot else { return }
-        sleepSnapshot = nil
-        let targets = wakeTargets(beforeSleep: snapshot.connected)
-        guard !targets.isEmpty else { return }
+    func prepareWakeConnections() {
+        guard let beforeSleep = wakeCycle.wake(), settings.allowManualOnlyAfterWake else { return }
+        let targets = wakeTargets(beforeSleep: beforeSleep)
+        if !targets.isEmpty {
+            wakeAllowanceID = coordinator.beginWakeAllowance(addresses: targets)
+        }
+    }
+
+    func connectAfterWake() {
+        guard let beforeSleep = wakeCycle.takePending() else { return }
+        let targets = wakeTargets(beforeSleep: beforeSleep)
+        let allowance = wakeAllowanceID
+        guard !targets.isEmpty else {
+            releaseWakeAllowance(allowance)
+            return
+        }
         let finishActivity = Activity.bluetooth.begin("Reconnecting Bluetooth devices after wake")
         wakeTask = Task { [weak self] in
             defer { finishActivity() }
             guard let self else { return }
+            defer { self.releaseWakeAllowance(allowance) }
             // Bring up the adapter once before launching concurrent device requests.
             if !self.power.isPoweredOn {
                 self.wakeBluetoothPowerRequested.send()
@@ -309,8 +334,8 @@ final class AppState: ObservableObject {
             }
             await WakeConnectionRunner.run(targets) { [weak self] address in
                 guard let self, !Task.isCancelled else { return }
-                await self.performConnection(address: address, manual: false) {
-                    self.wakeTargets(beforeSleep: snapshot.connected).contains(address)
+                await self.performConnection(address: address, manual: false, wakeAllowance: allowance) {
+                    self.wakeTargets(beforeSleep: beforeSleep).contains(address)
                 }
                 self.refresh()
             }
@@ -325,35 +350,59 @@ final class AppState: ObservableObject {
     }
 
     func cancelWakeConnections() {
+        wakeCycle.cancelPending()
         wakeTask?.cancel()
         wakeTask = nil
+        releaseWakeAllowance(wakeAllowanceID)
     }
 
-    /// Transport and adapter readiness are shared; only manual actions grant a policy exception.
-    private func performConnection(address: String, manual: Bool,
+    private func releaseWakeAllowance(_ id: UUID?) {
+        guard let id else { return }
+        coordinator.endWakeAllowance(id)
+        if wakeAllowanceID == id { wakeAllowanceID = nil }
+    }
+
+    private func performConnection(address: String, manual: Bool, wakeAllowance: UUID? = nil,
                                    eligible: () -> Bool = { true }) async {
         guard !Task.isCancelled, eligible(), power.isAuthorized,
-              let device = controller.enumeratePaired().first(where: { $0.address == address }),
-              !power.isPoweredOn || !device.isConnected else { return }
+              let device = controller.enumeratePaired().first(where: { $0.address == address }) else { return }
+        let alreadyConnected = power.isPoweredOn && device.isConnected
+        if !manual, alreadyConnected, wakeAllowance == nil { return }
+        var wakeProgressID: UUID?
         var succeeded = false
-        if !manual, let displayDevice = devices.first(where: { $0.address == address }) {
-            var connectingDevice = displayDevice
+        if !manual, !alreadyConnected, var connectingDevice = devices.first(where: { $0.address == address }) {
+            let id = UUID()
+            wakeProgressID = id
             connectingDevice.isConnected = false
-            wakeConnectionStarted.send(connectingDevice)
+            wakeConnectionStarted.send((connectingDevice, id))
         }
         defer {
-            if !manual { actionCompleted.send((address, succeeded)) }
+            if let id = wakeProgressID { actionCompleted.send((address, succeeded, id)) }
         }
         if !power.isPoweredOn {
             guard await power.powerOnAndWait(), !Task.isCancelled, eligible() else { return }
         }
         guard !Task.isCancelled, eligible(), power.isPoweredOn else { return }
-        let policyException = manual || settings.allowManualOnlyAfterWake
-        if policyException { coordinator.noteManualConnect(address: address) }
-        if await controller.manualConnect(address: address), !Task.isCancelled, eligible() {
-            succeeded = true
+
+        func connectDevice() async -> Bool {
+            guard !Task.isCancelled, eligible(), power.isPoweredOn else { return false }
+            let connected = await controller.manualConnect(address: address)
+            return connected && !Task.isCancelled && eligible() && power.isPoweredOn
+        }
+
+        if let wakeAllowance {
+            succeeded = await coordinator.connectWithWakeAllowance(address: address, id: wakeAllowance, connect: connectDevice)
+        } else {
+            if manual { await coordinator.prepareManualConnection(address: address) }
+            succeeded = await connectDevice()
+            if succeeded && manual { coordinator.permitCurrentSession(address: address, reason: "manual") }
+        }
+        if succeeded {
             usage.markUsed(address)
-            if policyException { coordinator.permitCurrentSession(address: address, reason: manual ? "manual" : "wake exception") }
+            if recentlyBlockedDevice?.address == address {
+                refresh()
+                clearBlockedBadge()
+            }
         }
     }
 
@@ -364,16 +413,17 @@ final class AppState: ObservableObject {
             await self.performConnection(address: addr, manual: true)
         } completion: {
             let success = self.devices.first(where: { $0.address == addr })?.isConnected == true
-            self.actionCompleted.send((addr, success))
+            self.actionCompleted.send((addr, success, nil))
         }
     }
 
     func disconnect(_ device: BTDevice) {
         cancelWakeConnections()
         let addr = device.address
+        coordinator.clearManualGrace(address: addr)
         runBusy(addr) { await self.controller.manualDisconnect(address: addr) } completion: {
             let success = self.devices.first(where: { $0.address == addr })?.isConnected == false
-            self.actionCompleted.send((addr, success))
+            self.actionCompleted.send((addr, success, nil))
         }
     }
 

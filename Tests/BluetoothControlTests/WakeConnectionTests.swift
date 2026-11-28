@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Testing
 @testable import BluetoothControl
@@ -56,5 +57,64 @@ struct WakeConnectionRunnerTests {
         task.cancel()
         await task.value
         #expect(slowCancelled)
+    }
+}
+
+@MainActor
+struct WakeObserverTests {
+    @Test func laterSleepCancelsEarlierWakeBeforeNextWakeSettles() {
+        let center = NotificationCenter()
+        let clock = TestClock()
+        let observer = WakeObserver(notificationCenter: center, clock: clock)
+        var settledWakes = 0
+        let subscription = observer.settledWakes.sink { settledWakes += 1 }
+        defer {
+            observer.stop()
+            subscription.cancel()
+        }
+        observer.start()
+
+        center.post(name: NSWorkspace.willSleepNotification, object: nil)
+        center.post(name: NSWorkspace.didWakeNotification, object: nil)
+        clock.advance(by: 0.5)
+        center.post(name: NSWorkspace.willSleepNotification, object: nil)
+        clock.advance(by: 0.7)
+        #expect(settledWakes == 0)
+
+        center.post(name: NSWorkspace.didWakeNotification, object: nil)
+        clock.advance(by: 0.5)
+        #expect(settledWakes == 0)
+        clock.advance(by: 0.5)
+        #expect(settledWakes == 1)
+    }
+}
+
+struct WakeConnectionCycleTests {
+    @Test func cancellationWhileSettlingDiscardsWakeConnections() {
+        var cycle = WakeConnectionCycle.idle
+        cycle.sleep(connected: ["old"])
+        cycle.wake()
+        cycle.cancelPending()
+        #expect(cycle.takePending() == nil)
+
+        cycle.sleep(connected: ["new"])
+        cycle.wake()
+        #expect(cycle.takePending() == ["new"])
+        #expect(cycle.takePending() == nil)
+    }
+
+    @Test func duplicateSleepKeepsSnapshotButNewSleepReplacesIt() {
+        var cycle = WakeConnectionCycle.idle
+        cycle.sleep(connected: ["original"])
+        cycle.sleep(connected: [])
+        cycle.wake()
+        #expect(cycle.takePending() == ["original"])
+
+        cycle.sleep(connected: ["old"])
+        cycle.wake()
+        cycle.sleep(connected: ["new"])
+        #expect(cycle.takePending() == nil)
+        cycle.wake()
+        #expect(cycle.takePending() == ["new"])
     }
 }

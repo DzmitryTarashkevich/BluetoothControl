@@ -26,4 +26,31 @@ struct ConnectionSettleTests {
         task.cancel()
         #expect(await task.value == false)
     }
+
+    @Test func forcedDisconnectStopsRetryingWhenTheRuleChanges() async {
+        var attempts = 0
+        let result = await retryDisconnect(attempts: 3, shouldContinue: { attempts == 0 }) { _ in
+            attempts += 1
+            return .connected
+        }
+
+        #expect(attempts == 1)
+        #expect(result == .cancelled)
+    }
+
+    @Test func aCancelledDisconnectNeverIssuesAnotherRequest() async {
+        let task = Task { @MainActor in
+            var attempts = 0
+            let result = await retryDisconnect(attempts: 3, shouldContinue: { true }) { _ in
+                attempts += 1
+                withUnsafeCurrentTask { $0?.cancel() }
+                return .connected
+            }
+            return (attempts, result)
+        }
+
+        let (attempts, result) = await task.value
+        #expect(attempts == 1)
+        #expect(result == .cancelled)
+    }
 }

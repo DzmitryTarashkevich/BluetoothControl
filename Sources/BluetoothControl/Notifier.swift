@@ -27,8 +27,8 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate, BlockNotifying
     func notifyBlocked(address: String, name: String, enabled: Bool) {
         guard enabled else { return }
         let content = UNMutableNotificationContent()
-        content.title = "Blocked auto-connect"
-        content.body = "\(name) tried to auto-connect."
+        content.title = "Auto-connect blocked"
+        content.body = "\(name) was disconnected."
         content.categoryIdentifier = blockedCategory
         content.userInfo = ["address": normalizeAddress(address)]
         post(content)

@@ -197,11 +197,12 @@ final class HUDManager {
     static let bluetoothKey = "__bluetooth_power__"
     var menuFrame: (() -> NSRect?)?
 
-    private var huds: [(key: String, hud: HUDWindow)] = []
+    private var huds: [(key: String, operationID: UUID?, hud: HUDWindow)] = []
 
     /// Begin (or restart) a toast for `key`. Returns it so the caller can complete it.
     @discardableResult
-    func begin(key: String, symbolName: String, deviceName: String, intent: HUDIntent) -> HUDWindow {
+    func begin(key: String, symbolName: String, deviceName: String, intent: HUDIntent,
+               operationID: UUID? = nil) -> HUDWindow {
         let isNew = !huds.contains { $0.key == key }
         let hud: HUDWindow
         if let index = huds.firstIndex(where: { $0.key == key }) {
@@ -210,7 +211,7 @@ final class HUDManager {
             hud = HUDWindow()
             hud.onDismissed = { [weak self] in self?.remove(key: key) }
         }
-        huds.insert((key, hud), at: 0)
+        huds.insert((key, operationID, hud), at: 0)
         hud.prepare(intent: intent)
         // Position BEFORE showing. A freshly-created panel sits at origin (0,0) — the screen's
         // bottom-left — so ordering it front before placing it would flash there (and an
@@ -221,8 +222,8 @@ final class HUDManager {
         return hud
     }
 
-    func complete(key: String, success: Bool) {
-        huds.first(where: { $0.key == key })?.hud.complete(success: success)
+    func complete(key: String, success: Bool, operationID: UUID? = nil) {
+        huds.first(where: { $0.key == key && $0.operationID == operationID })?.hud.complete(success: success)
     }
 
     /// Whether a toast for `key` is currently on screen (used to route ambiguous completions).

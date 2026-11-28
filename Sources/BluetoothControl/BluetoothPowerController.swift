@@ -43,6 +43,9 @@ final class BluetoothPowerController: NSObject, CBCentralManagerDelegate {
     private var central: CBCentralManager?
     private var powerChange: (target: Bool, timeout: Task<Void, Never>, finish: () -> Void)?
 
+    /// The app's outstanding request until CoreBluetooth reports that state or it times out.
+    var pendingPowerTarget: Bool? { powerChange?.target }
+
     override init() {
         isPoweredOn = (PrivatePowerAPI.get?() ?? 1) == 1
         super.init()

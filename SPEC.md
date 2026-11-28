@@ -16,26 +16,36 @@ A failed read leaves the status unconfirmed and cannot confirm disconnection.
 Consequence: a device with auto-connect blocked briefly connects, then drops. There's no way to prevent the
 initial connection — only to react fast. This is a platform limitation, not a bug.
 
-**Manual connection is always allowed** via the in-app **Connect** action (click a device
-row's non-control area); a short grace window keeps the OS from treating it as auto-connect. Connecting a
-device with auto-connect blocked from System Settings / Control Center / a button on the headphones is
-indistinguishable from auto-connect to the OS, so by default it is **disconnected** — but the
-notification offers **Connect once**, which starts a manual connection and keeps the
-device’s auto-connect blocking settings in effect for future connections.
+**Manual connection is always allowed** via the in-app **Connect** action (click a
+device row's non-control area). The app gives the request up to 60 seconds to establish
+a permitted session. Confirming that session uses up the allowance, even if macOS did
+not send the connect notification. With auto-connect blocked, connecting from System
+Settings, Control Center, or the device itself looks like an automatic connection and
+is disconnected. After the app confirms the disconnect, the notification offers
+**Connect once** to start a manual connection. If the link is still coming up or
+the first disconnect attempt fails, a later successful attempt can send that
+notification once. The notification setting and reconnect cooldown still apply.
+Auto-connect blocking stays in effect for future connections.
 
 Enabling auto-connect blocking does **not** disconnect an existing connection. Devices connected
 when the app starts also stay connected until their first disconnect, including across
 sleep/wake.
 
-Enforcement doesn't rely on a single connect notification. Such a connection is a
-**permitted session** (connected at launch, connected while allowed, or connected manually)
-and lasts until the device disconnects. Any other connection of a device with auto-connect
-blocked is dropped. A check that can't finish yet is rescheduled: the link
-isn't up yet, a duplicate callback, storm cooldown, or a failed disconnect. A 30s periodic
-sweep, plus sweeps after wake and 3s after Bluetooth powers on, catches missed
-notifications. Each sweep uses one fresh read for all paired devices under blocking,
-including devices the app last saw disconnected. A confirmed disconnect ends a permitted
-session. An unconfirmed reading leaves the session in place for the next check.
+The app tracks a connection already active at launch, one made while auto-connect
+is allowed, or one made through an explicit exception as a **permitted session**.
+Other connections of a device with auto-connect blocked are disconnected. Before
+each disconnect attempt, the app checks whether the connection is still blocked.
+A later permission stops further attempts. Turning Bluetooth off cancels pending
+disconnect attempts and checks for that power cycle. The app reschedules checks for
+links that are still coming up, duplicate callbacks, reconnect cooldowns, and failed
+disconnects. A periodic check every 30 seconds, plus checks after wake and 3 seconds
+after Bluetooth powers on, catches missed connect notifications.
+Each check reads the state of all paired devices under blocking, including devices
+the app last saw disconnected. A disconnect event, a confirmed disconnected
+reading, or a confirmed Bluetooth power-off ends a blocked device's permitted session.
+Powering Bluetooth off also clears pending manual connection allowances. If no break
+in the session is observed between a disconnect and a reconnect, the check can only
+see that the device is connected.
 
 ## Features
 
@@ -79,11 +89,11 @@ session. An unconfirmed reading leaves the session in place for the next check.
   assigned. Settings row titles stay on one line and truncate when space is limited. Hovering over a truncated title shows its full text. The recorder displays a conflicting action's full name beneath its field. Add shortcut opens a device menu; selecting a device opens an aligned row and starts recording. If focus leaves before a shortcut is saved, the temporary row is dismissed. After saving, Add shortcut returns when other devices remain available. Bindings survive unpairing and identify devices by Bluetooth address, with a
   cached name/address fallback for display.
 - Reconnect-storm protection: after 3 enforcement attempts in 30s, pause 15s (warn at most
-  once per 10 min, block banners muted meanwhile), then disconnect again if still connected.
-  The pause never leaves a blocked device connected.
+  once per 10 min, block banners muted meanwhile). A device can reconnect during the pause;
+  the app rechecks the connection when it ends.
 - Re-arm and re-sweep after the Mac wakes from sleep (permitted sessions are kept).
-- Optional **Turn Bluetooth off during sleep** in Settings → Sleep & Wake (off by default) switches the entire Bluetooth adapter off when the Mac sleeps and restores it on wake only if it was on before sleep. It works while the app is running, does not trigger on display sleep alone, and may prevent Apple Watch unlock. When wake restoration requests Bluetooth on, the existing optional Bluetooth action pop-up shows progress and completes on the power-state event (or reports a timeout). Wake connections retain the usual per-device progress pop-ups. Both respect General → Show action pop-ups. The adapter power API is private and may be unavailable on future macOS versions.
-- **Wake connections** (Settings → Sleep & Wake, both off by default): **Restore connections after wake** reconnects all devices connected immediately before sleep, independently of the list. **Always connect specific devices after wake** connects selected devices on every wake. Both turn Bluetooth on if needed, share one connection mechanism, and merge their targets without duplicate attempts. Different devices connect concurrently, so one timeout does not delay another. Wake connection attempts use the same optional status pop-up as device and Bluetooth power shortcuts, controlled in General by Show action pop-ups. Devices with auto-connect blocked are skipped by default, whether blocked individually or by auto-connect blocking for all. The off-by-default **Allow wake connections despite blocking** setting applies to both wake options and permits the resulting connection until it disconnects. Device selections are preserved while skipped. When global auto-connect blocking pauses enabled wake connections, an optional action pop-up and a Settings explanation identify the pause. The warning reads “Wake connections are paused while auto-connect is blocked for all devices.”, remains visible for three seconds, and stays open while hovered; after the pointer leaves, it fades when the original deadline has passed. Changing wake settings, starting a manual connection/disconnection, another sleep, or manually turning Bluetooth off cancels pending wake attempts. Sleep radio restoration remains independent of connection targets. The app must be running.
+- Optional **Turn Bluetooth off during sleep** in Settings → Sleep & Wake (off by default) switches the entire Bluetooth adapter off when the Mac sleeps and restores it on wake only if it was on before sleep. It works while the app is running, does not trigger on display sleep alone, and may prevent Apple Watch unlock. A pending power-off request is respected, and another sleep supersedes a pending restore. When wake restoration requests Bluetooth on, the existing optional Bluetooth action pop-up shows progress and completes on the power-state event (or reports a timeout). Wake connections retain the usual per-device progress pop-ups. Both respect General → Show action pop-ups. The adapter power API is private and may be unavailable on future macOS versions.
+- **Wake connections** (Settings → Sleep & Wake, both off by default): **Restore connections after wake** reconnects all devices connected immediately before sleep, independently of the list. **Always connect specific devices after wake** connects selected devices on every wake. Both turn Bluetooth on if needed, share one connection mechanism, and merge their targets without duplicate attempts. Different devices connect concurrently, so one timeout does not delay another. Wake connection attempts use the same optional status pop-up as device and Bluetooth power shortcuts, controlled in General by Show action pop-ups. Devices with auto-connect blocked are skipped by default, whether blocked individually or by auto-connect blocking for all. The off-by-default **Allow wake connections despite blocking** setting applies to both wake options for devices selected or restored for that wake. The app protects eligible links that connect before its delayed wake check. Once confirmed, a wake connection stays permitted until it disconnects. Device selections are preserved while skipped. When global auto-connect blocking pauses enabled wake connections, an optional action pop-up and a Settings explanation identify the pause. The warning reads “Wake connections are paused while auto-connect is blocked for all devices.”, remains visible for three seconds, and stays open while hovered; after the pointer leaves, it fades when the original deadline has passed. Changing wake settings, starting a manual connection/disconnection, another sleep, or manually turning Bluetooth off cancels pending wake attempts, including during the initial settle delay, and releases any unconfirmed allowance. Sleep radio restoration remains independent of connection targets. The app must be running.
   Sleep & Wake keeps each setting on one row; explanations appear when clicking the adjacent info button. Device details scroll within the tab instead of growing the window.
 - **Device names match System Settings.** The list uses the user-assigned name when macOS
   has one, and the name the device advertises otherwise. Names are read on each refresh,
@@ -98,15 +108,21 @@ session. An unconfirmed reading leaves the session in place for the next check.
   properties, IORegistry `BatteryPercent`, a fresh helper process, and the standard BLE
   Battery Service for already-connected devices. The BLE peripheral is matched by its
   system identifier rather than its name, and reading happens asynchronously. A working BLE
-  cache is reused before the helper is launched. Helper hits are cached for 30 seconds;
-  misses back off for 4, 15, 60 and then 300 seconds, resetting on a new connection.
-  Helper output and lifetime are bounded; a failed helper cannot accumulate child processes.
+  cache is reused before the helper is launched. The helper cache uses the same
+  confirmed connection state as the device row. A confirmed disconnect or Bluetooth
+  power-off clears the app's cached readings for the ended session. Helper hits are cached for 30 seconds.
+  Successful scans that return no value back off for 4, 15, 60 and then 300 seconds per
+  device, resetting on a new connection. A failed scan or a batch read begun during a
+  device's existing backoff does not lengthen that wait. Helper output and lifetime are
+  bounded.
 - **Status in the menu bar** (Settings → "Show Bluetooth status in menu bar", on by default):
   an indicator near the icon's upper-right corner shows the number of connected devices.
   A horizontal low-battery symbol replaces the number while a connected device is low;
-  a blocked auto-connect symbol takes precedence for 8 seconds. Bluetooth off
-  dims the icon; missing permission dims it and shows `!`. The tooltip retains the connection
-  count during warnings. With the setting off, only the plain icon is shown. The icon beside
+  a blocked auto-connect symbol takes precedence for up to 8 seconds and clears early
+  when Bluetooth Control confirms that the same device has connected. Bluetooth off
+  dims the icon; missing permission dims it and shows `!`. The tooltip and VoiceOver retain
+  the connection count, list connected devices with low battery, and name the last
+  device disconnected under auto-connect blocking. With the setting off, only the plain icon is shown. The icon beside
   this setting mirrors the actual menu-bar icon. While enabled, hovering over the row cycles
   through connected, low-battery, blocked and Bluetooth-off examples every second; leaving the row restores
   the current status. Reduce Motion keeps the actual status visible. The preview never changes

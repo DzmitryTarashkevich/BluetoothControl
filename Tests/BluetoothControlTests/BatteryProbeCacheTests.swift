@@ -63,6 +63,51 @@ struct BatteryProbeCacheTests {
         #expect(cache.level(for: "a", at: now.addingTimeInterval(600)) == nil)
     }
 
+    @Test func failedHelperDoesNotCountAsADeviceMiss() {
+        var cache = BatteryProbeCache()
+        cache.reconcile(connected: ["a"])
+        let first = cache.beginIfNeeded(address: "a", at: now)
+        #expect(first)
+        cache.finish(levels: nil, at: now)
+
+        let tooEarly = cache.beginIfNeeded(address: "a", at: now.addingTimeInterval(2))
+        let retry = cache.beginIfNeeded(address: "a", at: now.addingTimeInterval(3))
+        #expect(!tooEarly)
+        #expect(retry)
+    }
+
+    @Test func anotherDevicesProbeDoesNotExtendAnActiveBackoff() {
+        var cache = BatteryProbeCache()
+        cache.reconcile(connected: ["a"])
+        let first = cache.beginIfNeeded(address: "a", at: now)
+        #expect(first)
+        cache.finish(levels: [:], at: now)
+
+        cache.reconcile(connected: ["a", "b"])
+        let nextDevice = cache.beginIfNeeded(address: "b", at: now.addingTimeInterval(3))
+        #expect(nextDevice)
+        cache.finish(levels: [:], at: now.addingTimeInterval(3))
+
+        let originalDevice = cache.beginIfNeeded(address: "a", at: now.addingTimeInterval(6))
+        #expect(originalDevice)
+    }
+
+    @Test func confirmedDisconnectClearsAReadingBeforeTheSameAddressIsSeenAgain() {
+        var cache = BatteryProbeCache()
+        cache.reconcile(connected: ["a"])
+        let first = cache.beginIfNeeded(address: "a", at: now)
+        #expect(first)
+        cache.finish(levels: ["a": BatteryInfo(single: 70)], at: now)
+
+        cache.disconnect("a")
+        cache.reconcile(connected: ["a"])
+
+        let nextScan = now.addingTimeInterval(3)
+        #expect(cache.level(for: "a", at: nextScan) == nil)
+        let canReadAgain = cache.beginIfNeeded(address: "a", at: nextScan)
+        #expect(canReadAgain)
+    }
+
     @Test func lateResultCannotPopulateANewConnection() {
         var cache = BatteryProbeCache()
         cache.reconcile(connected: ["a"])

@@ -73,9 +73,20 @@ struct TrayIconTests {
         #expect(blockedOne.size == blockedMany.size)
         #expect(batteryOne.size == batteryMany.size)
         #expect(TrayState.blockedRecently.toolTip(connectedCount: 2)
-                == "Blocked an auto-connect — 2 devices connected")
+                == "Auto-connect blocked — 2 devices connected")
         #expect(TrayState.lowBattery.accessibilityDescription(connectedCount: 1)
-                == "Bluetooth Control — low battery — 1 device connected")
+                == "Bluetooth Control — Low battery — 1 device connected")
+    }
+
+    @Test func warningsNameAllAffectedDevicesAndKeepTheTotalConnectionCount() {
+        let devices = ["AirPods", "Magic Mouse", "Keyboard"]
+        #expect(TrayState.lowBattery.toolTip(connectedCount: 4, affectedDevices: devices)
+                == "Low battery: AirPods, Magic Mouse, Keyboard — 4 devices connected")
+        #expect(TrayState.lowBattery.accessibilityDescription(connectedCount: 4, affectedDevices: devices)
+                == "Bluetooth Control — Low battery: AirPods, Magic Mouse, Keyboard — 4 devices connected")
+        #expect(TrayState.blockedRecently.toolTip(connectedCount: 0, affectedDevices: ["Headphones"])
+                == "Auto-connect blocked: Headphones")
+        #expect(TrayState.idle.toolTip(connectedCount: 0) == "Bluetooth Control — No devices connected")
     }
 
     @Test func bluetoothOffIconIsDimmerButReadable() throws {
