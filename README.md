@@ -16,65 +16,77 @@
   </p>
 </div>
 
-## What you can do
+## Features
 
-- **[Block auto-connect](#block-auto-connect)** for paired devices and connect them only when you want.
-- **[Toggle Bluetooth connections](#shortcuts)** with global shortcuts.
-- **[Turn Bluetooth off during sleep](#sleep--wake)** and reconnect on wake.
-- **[Show Bluetooth status in the menu bar](#menu-bar-status)**.
+- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-block-dark.png"><img src="docs/images/feature-block-light.png" width="24" height="24" alt=""></picture> [Block auto-connect](#block-auto-connect) for paired devices and connect them only when you want.
+- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-shortcuts-dark.png"><img src="docs/images/feature-shortcuts-light.png" width="24" height="24" alt=""></picture> [Keyboard shortcuts](#keyboard-shortcuts) to toggle connections.
+- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-sleep-dark.png"><img src="docs/images/feature-sleep-light.png" width="24" height="24" alt=""></picture> [Turn Bluetooth off during sleep](#sleep--wake) and reconnect on wake.
+- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-status-dark.png"><img src="docs/images/feature-status-light.png" width="24" height="24" alt=""></picture> [Show status in the menu bar icon](#menu-bar-status).
+- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-stack-inline-dark.png"><img src="docs/images/readme-stack-inline-light.png" width="24" height="24" alt=""></picture> [Action pop-ups](#action-pop-ups) show progress and results for connection and Bluetooth power actions.
+- A familiar macOS-style UI with extra Bluetooth controls.
 
 ## Install
 
 1. Download the ZIP from the [latest release](https://github.com/DzmitryTarashkevich/BluetoothControl/releases/tag/v1.0-rc.5), unzip it, and move **Bluetooth Control.app** to **Applications**.
-2. Open the app and allow Bluetooth access.
+2. Open the app for the first time.
+   - If macOS blocks the app, open **System Settings → Privacy & Security**, scroll down to **Security**, and click **Open Anyway**. We plan to remove this step with Apple Developer ID signing and notarization.
+   - Allow Bluetooth access when prompted.
+3. **Optional:**
+   - Enable **Settings → General →** <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-power-inline-dark.png"><img src="docs/images/readme-power-inline-light.png" width="20" height="20" align="middle" alt=""></picture> **Launch at login** to start Bluetooth Control automatically.
+   - To replace the standard Bluetooth menu bar icon, hold **⌘** and drag it out of the menu bar.
 
 ## Using Bluetooth Control
 
-Hover over or click **Settings** at the bottom right of the menu, then choose **App Settings** for the app or **Bluetooth Settings** for macOS. Turn on **General → Launch at login** to start the app when you log in.
+### <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-block-heading-dark.png"><img src="docs/images/feature-block-heading-light.png" width="32" height="32" align="middle" alt=""></picture>Block auto-connect
 
-In the menu, use ↑/↓ to select a device, Return to connect or disconnect, and Esc to close the menu.
+Hover over a device and click <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-hand-inline-dark.png"><img src="docs/images/readme-hand-inline-light.png" width="20" height="20" align="middle" alt="Block auto-connect"></picture> to block auto-connect. Use the same icon in the menu header to block all devices while preserving individual rules. To connect a blocked device, click its row in the menu or use its shortcut.
 
-### Block auto-connect
+> **Note:** macOS has no per-device auto-connect switch. Bluetooth Control detects and disconnects unwanted connections just after they start, so a blocked device may connect briefly. Existing connections stay active until they disconnect.
 
-Hover over a device and click <img src="docs/images/auto-connect-control.png" width="20" height="20" alt="the stop-hand icon"> **Block auto-connect**. Click the device name or use its shortcut to connect or disconnect it yourself. The stop-hand icon in the header is **Block auto-connect for all devices**. Click it again to return to your individual rules.
+Enable **Settings → General →** <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-bell-inline-dark.png"><img src="docs/images/readme-bell-inline-light.png" width="20" height="20" align="middle" alt=""></picture> **Notify when auto-connect is blocked** to get a notification with **Connect once** after the device disconnects.
 
-Turn on **General → Notify when auto-connect is blocked** to get a notification with **Connect once** after the device disconnects. That action connects the device for the current session and keeps auto-connect blocked for future connections.
+### <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-shortcuts-heading-dark.png"><img src="docs/images/feature-shortcuts-heading-light.png" width="32" height="32" align="middle" alt=""></picture>Keyboard Shortcuts
 
-> macOS has no per-device auto-connect switch. Bluetooth Control detects and drops unwanted connections just after they start, so a blocked device may connect briefly. Turning on blocking leaves an existing connection active until it disconnects. To connect a blocked device yourself, use Bluetooth Control.
+In **Settings → Shortcuts**, assign shortcuts to connect devices, toggle Bluetooth, block auto-connect for all devices, or open and close the menu. Shortcuts work without Accessibility permission.
 
-### Shortcuts
+**Keyboard navigation:** In the menu, use ↑/↓ to select a device, Return to connect or disconnect, and Esc to close it.
 
-Go to **Settings → Shortcuts → Per device → Add shortcut**. Select a device and press your key combination when recording starts. Use the same shortcut to connect or disconnect that device from any app. The **Shortcuts** tab also has **Toggle last device**, **Toggle blocking for all devices**, **Toggle menu**, and **Toggle Bluetooth**.
+### <sup><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-sleep-dark.png"><img src="docs/images/feature-sleep-light.png" width="32" height="32" align="middle" alt=""></picture></sup>Sleep & Wake
 
-Keyboard shortcuts work without Accessibility permission.
+In **Settings → Sleep & Wake**, turn Bluetooth off during sleep, restore previous connections, or connect selected devices after wake. All options are off by default and require the app to be running.
 
-### Sleep & Wake
+Wake connections skip blocked devices unless <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-hand-inline-dark.png"><img src="docs/images/readme-hand-inline-light.png" width="20" height="20" align="middle" alt="Block auto-connect"></picture> **Allow wake connections despite blocking** is enabled. Turning Bluetooth off during sleep may prevent Apple Watch unlock.
 
-The **Sleep & Wake** tab in **Settings** has three independent options.
+### <sup><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-status-heading-dark.png"><img src="docs/images/feature-status-heading-light.png" width="32" height="32" align="middle" alt=""></picture></sup>Menu bar status
 
-- **Turn Bluetooth off during sleep** disconnects all Bluetooth devices while the Mac sleeps. On wake, Bluetooth turns back on if it was on before sleep.
-- **Restore connections after wake** reconnects devices that were connected just before sleep.
-- **Always connect specific devices after wake** connects the devices you select after every wake.
+The menu bar icon shows connection status and warnings. Hover over **Settings → General → Show Bluetooth status in menu bar** to preview its states.
 
-These settings are off by default and work while the app is running. The two wake connection options can be used together. They skip blocked devices unless you enable **Allow wake connections despite blocking**. Turning Bluetooth off during sleep may prevent Apple Watch from unlocking your Mac.
+- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-idle-dark.png"><img src="docs/images/readme-idle-light.png" width="36" height="24" align="middle" alt=""></picture> No devices connected
+- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-connected-dark.png"><img src="docs/images/readme-connected-light.png" width="36" height="24" align="middle" alt=""></picture> 2 devices connected
+- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-battery-dark.png"><img src="docs/images/readme-battery-light.png" width="36" height="24" align="middle" alt=""></picture> Low battery
+- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-blocked-dark.png"><img src="docs/images/readme-blocked-light.png" width="36" height="24" align="middle" alt=""></picture> Auto-connect blocked
+- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-off-dark.png"><img src="docs/images/readme-off-light.png" width="36" height="24" align="middle" alt=""></picture> Bluetooth off
+- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-permission-dark.png"><img src="docs/images/readme-permission-light.png" width="36" height="24" align="middle" alt=""></picture> Bluetooth access not allowed
 
-<img src="docs/images/sleep-and-wake.png" width="440" alt="Sleep &amp; Wake settings showing separate switches for Bluetooth power, restoring connections, and reconnecting specific devices.">
+Warnings replace the count. Hover over the icon to see the count and the devices with low battery or the most recently blocked auto-connect.
+The auto-connect warning clears when the device reconnects through Bluetooth Control, including via **Connect once**.
 
-### Menu bar status
+### <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-stack-inline-dark.png"><img src="docs/images/readme-stack-inline-light.png" width="32" height="32" align="middle" alt=""></picture>Action pop-ups
 
-The number on the icon shows your connected devices. A warning appears for low battery or when the app blocks an auto-connect attempt. In **General**, hover over **Show Bluetooth status in menu bar** to see examples, including Bluetooth off; move the pointer away to return to the current status. Switch it off for a plain icon. Hover over the icon to see the count and the devices with low battery or the most recently blocked auto-connect. The auto-connect warning clears when the device reconnects through Bluetooth Control, including via **Connect once**.
+Enable **Show action pop-ups** in **Settings → General** for more visibility into background actions triggered by shortcuts or when your Mac wakes.
 
-**General → Show action pop-ups** gives you on-screen feedback when a shortcut or a wake connection runs.
+## Help
 
-## Updates and help
-
-- **Check for Updates…** in **Settings → General → Updates**, where you can also find the app version and build number. Builds with an update feed check automatically by default. Automatic installation is off by default, and you can turn it on in the same settings.
-- **Still stuck?** [Open an issue](https://github.com/DzmitryTarashkevich/BluetoothControl/issues) with your macOS version and what happened. Use **Settings → General → Troubleshooting → Export Diagnostics…** to save a report.
+[Open an issue](https://github.com/DzmitryTarashkevich/BluetoothControl/issues) with your macOS version and a description of the problem. To include a report, use **Settings → General → Troubleshooting → Export Diagnostics…**
 
 ## Development
 
-[![Release candidate archive verified](https://img.shields.io/badge/RC%20archive%20verified-3d6a97?style=for-the-badge&logo=github&logoColor=white)](https://github.com/DzmitryTarashkevich/BluetoothControl/releases/tag/v1.0-rc.5)
+Build a local app with the macOS Command Line Tools:
 
-With the macOS Command Line Tools installed, run `NO_INSTALL=1 sh build.sh` to build a local app bundle. See the [build and release guide](docs/BUILD.md) for signing, tests, and packaging, and the [product specification](SPEC.md) for detailed behavior.
+```sh
+NO_INSTALL=1 sh build.sh
+```
 
-Bluetooth Control is free and open source. See the [GNU General Public License](LICENSE) and [copyright notice](COPYRIGHT).
+See the [build and release guide](docs/BUILD.md) and [product specification](SPEC.md) for details.
+
+Bluetooth Control is free and open source under the [GNU GPLv3 or later](LICENSE). See the [copyright notice](COPYRIGHT).
