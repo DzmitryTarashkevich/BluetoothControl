@@ -38,7 +38,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate, BlockNotifying
         guard enabled else { return }
         let content = UNMutableNotificationContent()
         content.title = "\(name) keeps reconnecting"
-        content.body = "Pausing briefly, then disconnecting it again. Consider unpairing it, or allow it."
+        content.body = "Disconnect retries paused. Allow auto-connect or unpair it."
         post(content)
     }
 

@@ -175,7 +175,7 @@ struct MenuContentView: View {
                 Text(combo.displayString)
                     .font(.callout)
                     .foregroundStyle(.secondary)
-                    .help("Global shortcut: turn Bluetooth on / off")
+                    .help("Shortcut: Turn Bluetooth on or off")
             }
             // Real on/off power switch — right side, matching the system Bluetooth menu.
             // Hidden when the private power API is unavailable or access is denied.
@@ -203,9 +203,9 @@ struct MenuContentView: View {
     /// Shown instead of the device list when Bluetooth access is denied or restricted.
     private var unauthorizedNotice: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label("Bluetooth access is off", systemImage: "exclamationmark.triangle")
+            Label("Bluetooth access not allowed", systemImage: "exclamationmark.triangle")
                 .font(.callout.weight(.semibold))
-            Text("Bluetooth Control can't see or block devices until you allow Bluetooth for it in Privacy & Security.")
+            Text("Allow Bluetooth access in System Settings to see devices and block auto-connect.")
                 .font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Button("Open Privacy Settings") { state.openPrivacySettings() }
@@ -218,7 +218,7 @@ struct MenuContentView: View {
     @ViewBuilder
     private var deviceList: some View {
         if state.devices.isEmpty {
-            Text("No paired devices.\nGrant Bluetooth access if this is unexpected.")
+            Text("No paired devices.\nPair a device in Bluetooth Settings.")
                 .font(.caption).foregroundStyle(.secondary)
                 .padding(12)
         } else {
@@ -306,7 +306,6 @@ struct MenuContentView: View {
                 }
             }
             .accessibilityValue(settingsMenuOpen ? "Expanded" : "Collapsed")
-            .help(settingsMenuOpen ? "Hide settings commands" : "Show settings commands")
         }
         .menuRowInset()
         .frame(height: MenuLayout.footerHeight)

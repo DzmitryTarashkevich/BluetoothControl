@@ -43,7 +43,7 @@ struct DeviceRow: View {
                     Text(combo.displayString)
                         .font(.callout)
                         .foregroundStyle(.secondary)
-                        .help("Global shortcut: connect / disconnect this device")
+                        .help("Shortcut: Connect or disconnect this device")
                         .opacity(active ? 0 : 1)
                 }
             }
@@ -79,7 +79,7 @@ struct DeviceRow: View {
     }
 
     private var accessibilityStatus: String {
-        var parts = [device.isBusy ? "Working" : (device.isConnected ? "Connected" : "Not connected")]
+        var parts = [device.isBusy ? "Connecting or disconnecting" : (device.isConnected ? "Connected" : "Not connected")]
         if device.isBlocked && !settings.manualOnlyForAll { parts.append("auto-connect blocked") }
         if device.isConnected, let battery = device.battery { parts.append("battery \(battery.summary)") }
         return parts.joined(separator: ", ")
@@ -99,7 +99,11 @@ struct DeviceRow: View {
         .foregroundStyle(battery.isLow ? Color.red : Color.secondary)
         .lineLimit(1)
         .fixedSize()
-        .help("Battery: \(battery.summary)")
+        .help(battery.single == nil ? [
+            battery.left.map { "Left \($0)%" },
+            battery.right.map { "Right \($0)%" },
+            battery.case.map { "Case \($0)%" },
+        ].compactMap { $0 }.joined(separator: " · ") : "")
     }
 
     /// Round device-type chip doubling as the connection indicator.

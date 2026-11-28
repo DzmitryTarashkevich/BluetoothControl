@@ -85,22 +85,23 @@ final class Settings: ObservableObject {
     /// Whether `combo` is already assigned to a DIFFERENT action than `action`. Used by the
     /// recorder to reject duplicates (a combo can only drive one action). Returns the
     /// conflicting action's display name if taken, else nil.
-    func conflictingActionName(for combo: KeyCombo, excluding action: HotKeyAction) -> String? {
+    func conflictingActionName(for combo: KeyCombo, excluding action: HotKeyAction,
+                               deviceName: (String) -> String? = { _ in nil }) -> String? {
         for (boundAction, boundCombo) in allBindings where boundAction != action && boundCombo == combo {
-            return displayName(for: boundAction)
+            return displayName(for: boundAction, deviceName: deviceName)
         }
         return nil
     }
 
-    private func displayName(for action: HotKeyAction) -> String {
+    private func displayName(for action: HotKeyAction, deviceName: (String) -> String?) -> String {
         switch action {
         case .toggleConnectMRU: return "Toggle last device"
-        case .toggleBlockAll:   return "Toggle auto-connect blocking for all devices"
-        case .openMenu:         return "Open menu"
+        case .toggleBlockAll:   return "Toggle blocking for all devices"
+        case .openMenu:         return "Toggle menu"
         case .openSettingsFromMenu: return "Open settings"
         case .toggleBluetooth:  return "Toggle Bluetooth"
         case .connectDevice(let addr):
-            return hotkeyPerDeviceNames[addr] ?? "a device shortcut"
+            return deviceName(addr) ?? hotkeyPerDeviceNames[addr] ?? "a device shortcut"
         }
     }
 

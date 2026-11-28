@@ -26,6 +26,10 @@ final class HUDWindow {
     static let height: CGFloat = 42
     private static let cornerRadius: CGFloat = 12
 
+    static func size(for intent: HUDIntent) -> NSSize {
+        intent == .wakePaused ? NSSize(width: 360, height: 62) : NSSize(width: width, height: height)
+    }
+
     init() {
         panel = NSPanel(
             contentRect: NSRect(x: 0, y: 0, width: HUDWindow.width, height: HUDWindow.height),
@@ -78,7 +82,7 @@ final class HUDWindow {
     /// Show the toast with a spinner.
     func prepare(intent: HUDIntent) {
         panel.ignoresMouseEvents = intent != .wakePaused
-        panel.setContentSize(NSSize(width: Self.width, height: intent == .wakePaused ? 62 : Self.height))
+        panel.setContentSize(Self.size(for: intent))
         configureBackground()
     }
 
@@ -241,22 +245,23 @@ final class HUDManager {
             ?? NSScreen.main ?? NSScreen.screens[0]
         let sf = screen.visibleFrame
         let gap: CGFloat = 8
-        let start = Self.popupFrame(screen: sf, avoiding: menu, height: huds[0].hud.panel.frame.height)
-        let x = start.minX
+        let widest = huds.map { $0.hud.panel.frame.width }.max() ?? HUDWindow.width
+        let start = Self.popupFrame(screen: sf, avoiding: menu, height: huds[0].hud.panel.frame.height, width: widest)
         var top = start.maxY
         for entry in huds {
             let y = top - entry.hud.panel.frame.height
             let animate = animatingExisting && entry.hud !== skipAnimationFor
-            entry.hud.setFrameOrigin(NSPoint(x: x, y: y), animated: animate)
+            entry.hud.setFrameOrigin(NSPoint(x: start.maxX - entry.hud.panel.frame.width, y: y), animated: animate)
             top = y - gap
         }
     }
 
-    static func popupFrame(screen: NSRect, avoiding menu: NSRect?, height: CGFloat = HUDWindow.height) -> NSRect {
+    static func popupFrame(screen: NSRect, avoiding menu: NSRect?,
+                           height: CGFloat = HUDWindow.height, width: CGFloat = HUDWindow.width) -> NSRect {
         let inset: CGFloat = 12
-        var frame = NSRect(x: screen.maxX - HUDWindow.width - inset,
+        var frame = NSRect(x: screen.maxX - width - inset,
                            y: screen.maxY - height - inset,
-                           width: HUDWindow.width, height: height)
+                           width: width, height: height)
         guard let menu, frame.intersects(menu) else { return frame }
         let left = menu.minX - inset - frame.width
         if left >= screen.minX + inset {
@@ -295,8 +300,8 @@ enum HUDIntent {
         switch self {
         case .connect:      return "Connected"
         case .disconnect:   return "Disconnected"
-        case .bluetoothOn:  return "Bluetooth on"
-        case .bluetoothOff: return "Bluetooth off"
+        case .bluetoothOn:  return "On"
+        case .bluetoothOff: return "Off"
         case .wakePaused: return "Paused"
         }
     }
@@ -344,6 +349,7 @@ private struct HUDToast: View {
     let onHover: (Bool) -> Void
 
     var body: some View {
+        let size = HUDWindow.size(for: model.intent)
         HStack(spacing: 10) {
             Group {
                 if model.intent == .wakePaused {
@@ -355,6 +361,7 @@ private struct HUDToast: View {
             }
             .foregroundStyle(.primary)
             .frame(width: 22)
+            .accessibilityHidden(true)
 
             Text(model.deviceName)
                 .font(.system(size: 13, weight: .semibold))
@@ -362,6 +369,8 @@ private struct HUDToast: View {
                 .lineLimit(model.intent == .wakePaused ? 2 : 1)
                 .truncationMode(.tail)
                 .layoutPriority(1)
+                // Center the visible letters of the two-line warning against the icon.
+                .offset(y: model.intent == .wakePaused ? -1 : 0)
 
             Spacer(minLength: 6)
 
@@ -375,9 +384,11 @@ private struct HUDToast: View {
 
             trailingStatus
                 .frame(width: 18, height: 18)
+                .accessibilityHidden(true)
         }
         .padding(.horizontal, 12)
-        .frame(width: HUDWindow.width, height: model.intent == .wakePaused ? 62 : HUDWindow.height)
+        .frame(width: size.width, height: size.height)
+        .accessibilityElement(children: .combine)
         .onHover(perform: onHover)
         .animation(.spring(response: 0.3, dampingFraction: 0.75), value: model.phase)
     }

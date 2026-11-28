@@ -44,7 +44,7 @@ Turn on **General → Notify when auto-connect is blocked** to get a notificatio
 
 ### Shortcuts
 
-Go to **Settings → Shortcuts → Per device → Add shortcut**. Select a device and press your key combination when recording starts. Use the same shortcut to connect or disconnect that device from any app. The **Shortcuts** tab also has **Toggle last device**, **Toggle blocking for all devices**, **Open menu**, and **Toggle Bluetooth**.
+Go to **Settings → Shortcuts → Per device → Add shortcut**. Select a device and press your key combination when recording starts. Use the same shortcut to connect or disconnect that device from any app. The **Shortcuts** tab also has **Toggle last device**, **Toggle blocking for all devices**, **Toggle menu**, and **Toggle Bluetooth**.
 
 Keyboard shortcuts work without Accessibility permission.
 
@@ -56,7 +56,7 @@ The **Sleep & Wake** tab in **Settings** has three independent options.
 - **Restore connections after wake** reconnects devices that were connected just before sleep.
 - **Always connect specific devices after wake** connects the devices you select after every wake.
 
-These settings are off by default and work while the app is running. The two wake connection options can be used together. They skip blocked devices unless you enable **Allow blocked devices to connect after wake**. Turning Bluetooth off during sleep may prevent Apple Watch from unlocking your Mac.
+These settings are off by default and work while the app is running. The two wake connection options can be used together. They skip blocked devices unless you enable **Allow wake connections despite blocking**. Turning Bluetooth off during sleep may prevent Apple Watch from unlocking your Mac.
 
 <img src="docs/images/sleep-and-wake.png" width="440" alt="Sleep &amp; Wake settings showing separate switches for Bluetooth power, restoring connections, and reconnecting specific devices.">
 

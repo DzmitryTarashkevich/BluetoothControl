@@ -29,7 +29,7 @@ Header: the row begins with the app title, without an app icon, followed by the 
 
 Compare the wake warning with device and Bluetooth action pop-ups in light and dark appearances: all use the same system material, with legible text and rounded corners.
 
-With wake connections enabled and the wake exception off, enabling global auto-connect blocking from the open menu shows the wake-paused action pop-up beside (not behind) the menu. Repeat with the menu closed via the global shortcut; the pop-up remains in its usual top-right position.
+With wake connections enabled and the wake exception off, enabling global auto-connect blocking from the open menu shows **Wake connections are paused while auto-connect is blocked for all devices.** beside the menu. Repeat with the menu closed via the global shortcut; the pop-up remains in its usual top-right position.
 
 Footer: Quit, system Bluetooth settings, app Settings. Left/right status-item clicks open
 the same panel. Notification and launch-at-login controls are in app Settings.

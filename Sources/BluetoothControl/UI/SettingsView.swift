@@ -23,29 +23,23 @@ struct GeneralTab: View {
     }
 
     private var loginHint: String? {
-        if let error = state.loginItemError { return "Couldn't change the login item: \(error)" }
+        if let error = state.loginItemError { return "Couldn’t change Launch at login: \(error)" }
         switch state.loginItemStatus {
-        case .requiresApproval: return "Waiting for approval in System Settings › General › Login Items."
+        case .requiresApproval: return "Approve Bluetooth Control to launch at login."
         case .enabled, .disabled, .unavailable: return nil
         }
     }
 
     var body: some View {
         Form {
-            // App identity header — the real app icon, name, and one-line pitch,
-            // folded into General so there's no separate About tab.
+            // App identity header folded into General.
             Section {
                 HStack(spacing: 14) {
                     AppIconView()
                         .frame(width: 56, height: 56)
                         .scaleEffect(1.4)
                         .offset(x: 4)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Bluetooth Control").font(.title3.bold())
-                        Text("Control your Bluetooth connections.")
-                            .font(.callout).foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+                    Text("Bluetooth Control").font(.title3.bold())
                     Spacer(minLength: 0)
                 }
                 .padding(.vertical, 4)
@@ -71,15 +65,15 @@ struct GeneralTab: View {
                     }
                 }
                 SettingsRow(title: "Notify when auto-connect is blocked", symbol: "bell",
-                            help: "Shows a notification when a device with auto-connect blocked connects automatically and is disconnected.") {
+                            help: "Use Connect once in the notification to reconnect.") {
                     Toggle("Notify when auto-connect is blocked", isOn: $settings.notifyWhenBlocked).labelsHidden()
                 }
                 SettingsRow(title: "Show Bluetooth status in menu bar", symbol: "menubar.rectangle",
-                            trayPreview: (settings.dynamicTrayIcon, state.trayState, state.devices.filter(\.isConnected).count), help: "Updates the icon to show connected devices, low battery, blocked auto-connections, and Bluetooth availability.") {
+                            trayPreview: (settings.dynamicTrayIcon, state.trayState, state.devices.filter(\.isConnected).count)) {
                     Toggle("Show Bluetooth status in menu bar", isOn: $settings.dynamicTrayIcon).labelsHidden()
                 }
                 SettingsRow(title: "Show action pop-ups", symbol: "rectangle.center.inset.filled",
-                            help: "Shows connection progress and results for device shortcuts and wake connections, and Bluetooth power changes made with a shortcut.") {
+                            help: "For device and Bluetooth power shortcuts, wake connections, and Bluetooth power restoration after sleep.") {
                     Toggle("Show action pop-ups", isOn: $settings.showHotkeyHUD).labelsHidden()
                 }
             }
@@ -115,13 +109,13 @@ struct GeneralTab: View {
                             .disabled(!preferences.canCheck)
                     }
                 } else {
-                    Text("An update feed is required for this build.")
+                    Text("Updates aren’t available in this build.")
                         .foregroundStyle(.secondary)
                 }
             }
 
             Section("Troubleshooting") {
-                Text("Save a report with app and system information, device status, and event logs to share when asking for help.")
+                Text("Includes app and system details, device status, and event logs.")
                     .font(.caption).foregroundStyle(.secondary)
                 Button("Export Diagnostics…") { state.exportDiagnostics() }
             }
@@ -149,17 +143,17 @@ struct SleepWakeTab: View {
         Form {
             Section {
                 SettingsRow(title: "Turn Bluetooth off during sleep", symbol: "moon.zzz",
-                            help: "All Bluetooth devices disconnect while the Mac sleeps. Bluetooth is restored on wake if it was on before sleep. Apple Watch unlock may be unavailable.") {
+                            help: "Bluetooth turns back on after wake only if it was on before sleep. Apple Watch unlock may be unavailable.") {
                     Toggle("Turn Bluetooth off during sleep", isOn: $settings.disableBluetoothDuringSleep)
                         .labelsHidden().disabled(!state.canTogglePower)
                 }
                 SettingsRow(title: "Restore connections after wake", symbol: "arrow.clockwise",
-                            help: "Reconnects devices that were connected immediately before sleep. Turns on Bluetooth if needed. Devices with auto-connect blocked are skipped unless allowed below.") {
+                            help: "Turns on Bluetooth if needed. Skips devices with auto-connect blocked unless allowed below.") {
                     Toggle("Restore connections after wake", isOn: $settings.restoreConnectionsAfterWake).labelsHidden()
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     SettingsRow(title: "Always connect specific devices after wake", symbol: "sun.max",
-                                help: "Connects selected devices after every wake. Devices with auto-connect blocked are skipped unless allowed below. Selections are preserved.") {
+                                help: "Turns on Bluetooth if needed. Skips devices with auto-connect blocked unless allowed below.") {
                         Toggle("Always connect specific devices after wake", isOn: $settings.alwaysConnectAfterWake).labelsHidden()
                     }
                     if settings.alwaysConnectAfterWake {
@@ -198,9 +192,9 @@ struct SleepWakeTab: View {
                       }
                     }
                 }
-                SettingsRow(title: "Allow blocked devices to connect after wake", symbol: "hand.raised.fill", blockIcon: true,
-                            help: "Applies to both wake connection options, including when auto-connect is blocked for all devices. The exception applies only to the wake connection.") {
-                    Toggle("Allow blocked devices to connect after wake", isOn: $settings.allowManualOnlyAfterWake).labelsHidden()
+                SettingsRow(title: "Allow wake connections despite blocking", symbol: "hand.raised.fill", blockIcon: true,
+                            help: "Applies to both wake options, even when auto-connect is blocked for all devices. Your blocking settings stay in place.") {
+                    Toggle("Allow wake connections despite blocking", isOn: $settings.allowManualOnlyAfterWake).labelsHidden()
                 }
                 if settings.manualOnlyForAll && !settings.allowManualOnlyAfterWake &&
                     (settings.restoreConnectionsAfterWake || settings.alwaysConnectAfterWake) {
@@ -284,29 +278,26 @@ struct ShortcutsTab: View {
                 SettingsRow(title: "Show shortcut labels in menu", symbol: "keyboard") {
                     Toggle("Show shortcut labels in menu", isOn: $settings.showShortcutsInMenu).labelsHidden()
                 }
-                SettingsRow(title: "Toggle last device", symbol: "arrow.triangle.2.circlepath",
-                            help: "Connect or disconnect the most recently used device") {
+                ShortcutSettingsRow(title: "Toggle last device", symbol: "arrow.triangle.2.circlepath") { conflict in
                     HotKeyField(combo: $settings.hotkeyToggleMRU,
                                 validate: validator(for: .toggleConnectMRU),
-                                failed: state.hotkeyFailures.contains(.toggleConnectMRU))
+                                failed: state.hotkeyFailures.contains(.toggleConnectMRU), conflict: conflict)
                 }
-                SettingsRow(title: "Toggle blocking for all devices", symbol: "hand.raised.fill", blockIcon: true,
-                            help: "Turn auto-connect blocking on or off for all devices. Individual settings are preserved.") {
+                ShortcutSettingsRow(title: "Toggle blocking for all devices", symbol: "hand.raised.fill", blockIcon: true,
+                                    help: "Individual auto-connect settings are preserved.") { conflict in
                     HotKeyField(combo: $settings.hotkeyToggleBlockAll,
                                 validate: validator(for: .toggleBlockAll),
-                                failed: state.hotkeyFailures.contains(.toggleBlockAll))
+                                failed: state.hotkeyFailures.contains(.toggleBlockAll), conflict: conflict)
                 }
-                SettingsRow(title: "Open menu", symbol: "menubar.arrow.down.rectangle",
-                            help: "Show or hide the menu-bar popover") {
+                ShortcutSettingsRow(title: "Toggle menu", symbol: "menubar.arrow.down.rectangle") { conflict in
                     HotKeyField(combo: $settings.hotkeyOpenMenu,
                                 validate: validator(for: .openMenu),
-                                failed: state.hotkeyFailures.contains(.openMenu))
+                                failed: state.hotkeyFailures.contains(.openMenu), conflict: conflict)
                 }
-                SettingsRow(title: "Toggle Bluetooth", symbol: "power",
-                            help: "Turn the Bluetooth controller on or off") {
+                ShortcutSettingsRow(title: "Toggle Bluetooth", symbol: "power") { conflict in
                     HotKeyField(combo: $settings.hotkeyToggleBluetooth,
                                 validate: validator(for: .toggleBluetooth),
-                                failed: state.hotkeyFailures.contains(.toggleBluetooth))
+                                failed: state.hotkeyFailures.contains(.toggleBluetooth), conflict: conflict)
                 }
             }
 
@@ -342,16 +333,18 @@ struct ShortcutsTab: View {
     }
 
     /// A duplicate-combo validator for `action`: rejects a combo already bound to a
-    /// different action, returning a short "In use: …" message (else nil = accept).
+    /// different action, returning its display name (else nil = accept).
     private func validator(for action: HotKeyAction) -> (KeyCombo) -> String? {
-        { combo in settings.conflictingActionName(for: combo, excluding: action) }
+        { combo in
+            settings.conflictingActionName(for: combo, excluding: action, deviceName: deviceName(for:))
+        }
     }
 
     @ViewBuilder
     private var assignedRows: some View {
         let assigned = settings.hotkeyPerDevice.keys.sorted()
         ForEach(assigned, id: \.self) { address in
-            SettingsRow(title: deviceName(for: address), symbol: deviceSymbol(for: address)) {
+            ShortcutSettingsRow(title: deviceName(for: address), symbol: deviceSymbol(for: address)) { conflict in
                 // Clearing a per-device combo removes the whole row (nothing left to keep).
                 HotKeyField(combo: Binding(
                     get: { settings.hotkeyPerDevice[address] },
@@ -363,7 +356,7 @@ struct ShortcutsTab: View {
                         }
                     }
                 ), validate: validator(for: .connectDevice(address)),
-                                failed: state.hotkeyFailures.contains(.connectDevice(address)))
+                                failed: state.hotkeyFailures.contains(.connectDevice(address)), conflict: conflict)
             }
         }
     }
@@ -371,7 +364,7 @@ struct ShortcutsTab: View {
     @ViewBuilder
     private var addRow: some View {
         let address = addPickerSelection
-        SettingsRow(title: deviceName(for: address), symbol: deviceSymbol(for: address)) {
+        ShortcutSettingsRow(title: deviceName(for: address), symbol: deviceSymbol(for: address)) { conflict in
             HStack(spacing: 6) {
                 HotKeyRecorderView(combo: Binding(
                     get: { nil },
@@ -384,7 +377,8 @@ struct ShortcutsTab: View {
                         showingAddRow = false
                     }
                 ), validate: validator(for: .connectDevice(addPickerSelection)), beginOnAppear: true,
-                   onFocusLost: { if addPickerSelection == address { showingAddRow = false } })
+                   onFocusLost: { if addPickerSelection == address { showingAddRow = false } },
+                   conflict: conflict)
                 .frame(width: SettingsLayout.recorderWidth)
                 Button { showingAddRow = false } label: {
                     Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
@@ -430,6 +424,32 @@ enum SettingsLayout {
     static let clearButtonWidth: CGFloat = 16
 }
 
+/// Keep the recorder aligned with the title and let conflict text use the row's width.
+private struct ShortcutSettingsRow<Trailing: View>: View {
+    let title: String
+    let symbol: String
+    var blockIcon = false
+    var help: String? = nil
+    @ViewBuilder let trailing: (Binding<String?>) -> Trailing
+    @State private var conflict: String?
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 4) {
+            SettingsRow(title: title, symbol: symbol, blockIcon: blockIcon, help: help) {
+                trailing($conflict)
+            }
+            if let conflict {
+                Text(conflict)
+                    .font(.caption)
+                    .foregroundStyle(Color(nsColor: .systemRed))
+                    .multilineTextAlignment(.trailing)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.trailing, SettingsLayout.clearButtonWidth + 6)
+            }
+        }
+    }
+}
+
 /// A fixed-width hotkey recorder paired with a clear button. The recorder keeps a
 /// constant width (so all fields line up on the right edge regardless of combo text);
 /// the clear button slot is always reserved but the button only shows once a combo is
@@ -440,16 +460,17 @@ struct HotKeyField: View {
     var validate: ((KeyCombo) -> String?)? = nil
     /// The system refused to register this combo (usually another app owns it).
     var failed: Bool = false
+    var conflict: Binding<String?> = .constant(nil)
 
     var body: some View {
         HStack(spacing: 6) {
             if failed && combo != nil {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)
-                    .help("macOS refused this shortcut — another app probably uses it. Choose a different one.")
-                    .accessibilityLabel("Shortcut unavailable, used by another app")
+                    .help("Shortcut unavailable. Try a different one.")
+                    .accessibilityLabel("Shortcut unavailable. Try a different one.")
             }
-            HotKeyRecorderView(combo: $combo, validate: validate)
+            HotKeyRecorderView(combo: $combo, validate: validate, conflict: conflict)
                 .frame(width: SettingsLayout.recorderWidth)
             // Reserve the slot even when empty so the recorder edge never shifts.
             ZStack {
@@ -484,6 +505,8 @@ struct SettingsRow<Trailing: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hovering = false
     @State private var previewState: TrayState = .connected
+    @State private var titleWidth: CGFloat = 0
+    @State private var fullTitleWidth: CGFloat = 0
 
     var body: some View {
         HStack(spacing: 8) {
@@ -507,7 +530,16 @@ struct SettingsRow<Trailing: View>: View {
             Text(title)
                 .lineLimit(1)
                 .truncationMode(.tail)
-                .help(title)
+                .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { titleWidth = $0 }
+                .background {
+                    Text(title)
+                        .lineLimit(1)
+                        .fixedSize()
+                        .hidden()
+                        .accessibilityHidden(true)
+                        .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { fullTitleWidth = $0 }
+                }
+                .help(titleWidth > 0 && fullTitleWidth - titleWidth > 0.5 ? title : "")
             if let help { SettingsInfoButton(title: "About \(title)", text: help) }
             Spacer(minLength: 12)
             trailing()

@@ -21,14 +21,14 @@ final class HotKeyRecordingCoordinator: ObservableObject {
 /// A hotkey capture field. Click to start recording; press a key combo to save it.
 /// Requires ⌘, ⌥ or ⌃ (⇧ alone only on F-keys). Esc cancels; Delete clears the binding.
 ///
-/// `validate` is called with a candidate combo and returns an error message if it can't be
-/// used (e.g. already assigned to another action); nil means accept. The field briefly
-/// shows the error instead of saving.
+/// `validate` returns the name of an action already using the candidate combo, or nil.
+/// The row displays the full conflict underneath the recorder.
 struct HotKeyRecorderView: NSViewRepresentable {
     @Binding var combo: KeyCombo?
     var validate: ((KeyCombo) -> String?)? = nil
     var beginOnAppear = false
     var onFocusLost: (() -> Void)? = nil
+    var conflict: Binding<String?> = .constant(nil)
 
     func makeNSView(context: Context) -> RecorderNSView {
         let v = RecorderNSView()
@@ -45,6 +45,7 @@ struct HotKeyRecorderView: NSViewRepresentable {
         nsView.currentCombo = combo
         nsView.validate = validate
         nsView.onFocusLost = onFocusLost
+        nsView.onConflictChanged = { conflict.wrappedValue = $0 }
         nsView.needsDisplay = true
     }
 }
@@ -54,6 +55,7 @@ final class RecorderNSView: NSView {
     var onChange: ((KeyCombo?) -> Void)?
     var validate: ((KeyCombo) -> String?)?
     var onFocusLost: (() -> Void)?
+    var onConflictChanged: ((String?) -> Void)?
     var beginOnAppear = false
     private var windowObserver: NSObjectProtocol?
     private var clickMonitor: Any?
@@ -69,6 +71,11 @@ final class RecorderNSView: NSView {
 
     /// Transient error text shown after a rejected combo, cleared on the next interaction.
     private var errorText: String?
+    private var conflictText: String? {
+        didSet {
+            if conflictText != oldValue { onConflictChanged?(conflictText) }
+        }
+    }
 
     override var acceptsFirstResponder: Bool { true }
     // Fixed size so every recorder field is the same width regardless of the combo text.
@@ -79,7 +86,7 @@ final class RecorderNSView: NSView {
         let path = NSBezierPath(roundedRect: r, xRadius: 4, yRadius: 4)
         NSColor.controlBackgroundColor.setFill()
         path.fill()
-        (errorText != nil ? NSColor.systemRed : NSColor.separatorColor).setStroke()
+        (errorText != nil || conflictText != nil ? NSColor.systemRed : NSColor.separatorColor).setStroke()
         path.stroke()
 
         let text: String
@@ -145,6 +152,7 @@ final class RecorderNSView: NSView {
 
         if code == 53 {   // Esc — cancel
             errorText = nil
+            conflictText = nil
             isRecording = false
             needsDisplay = true
             window?.makeFirstResponder(nil)
@@ -152,6 +160,7 @@ final class RecorderNSView: NSView {
         }
         if code == 51 || code == 117 {  // Delete / Forward-delete — clear
             errorText = nil
+            conflictText = nil
             onChange?(nil)
             window?.makeFirstResponder(nil)
             return true
@@ -160,17 +169,22 @@ final class RecorderNSView: NSView {
         guard !flags.isEmpty else { return true }
         let combo = KeyCombo(keyCode: code, modifiers: flags.rawValue)
         guard combo.isValidGlobalShortcut else {
+            conflictText = nil
             errorText = "Add ⌘, ⌥ or ⌃"
+            NSAccessibility.post(element: self, notification: .valueChanged)
             needsDisplay = true
             return true
         }
         // Reject a combo already bound to another action; show why, keep recording.
         if let conflict = validate?(combo) {
-            errorText = "In use: \(conflict)"
+            errorText = nil
+            conflictText = "In use: \(conflict)"
+            NSAccessibility.post(element: self, notification: .valueChanged)
             needsDisplay = true
             return true
         }
         errorText = nil
+        conflictText = nil
         onChange?(combo)
         window?.makeFirstResponder(nil)
         return true
@@ -180,6 +194,7 @@ final class RecorderNSView: NSView {
         if isRecording {
             isRecording = false
             errorText = nil
+            conflictText = nil
             needsDisplay = true
         }
         let result = super.resignFirstResponder()
@@ -193,6 +208,7 @@ final class RecorderNSView: NSView {
     override func accessibilityRole() -> NSAccessibility.Role? { .button }
     override func accessibilityLabel() -> String? { "Shortcut" }
     override func accessibilityValue() -> Any? {
+        if let error = conflictText ?? errorText { return error }
         if isRecording { return "Recording, press keys" }
         return currentCombo?.displayString ?? "None"
     }
@@ -240,6 +256,7 @@ final class RecorderNSView: NSView {
             }
         }
         if window == nil && isRecording {
+            conflictText = nil
             isRecording = false
         }
     }

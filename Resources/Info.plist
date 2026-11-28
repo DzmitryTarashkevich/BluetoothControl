@@ -27,7 +27,7 @@
     <key>LSApplicationCategoryType</key>
     <string>public.app-category.utilities</string>
     <key>NSBluetoothAlwaysUsageDescription</key>
-    <string>Bluetooth Control watches Bluetooth connections to block auto-connect for the devices you choose.</string>
+    <string>Bluetooth Control uses Bluetooth to show and manage your devices and block auto-connect when you choose.</string>
     <key>NSHumanReadableCopyright</key>
     <string>Copyright © 2026 Dzmitry Tarashkevich. GPL-3.0</string>
     <key>SUEnableAutomaticChecks</key>

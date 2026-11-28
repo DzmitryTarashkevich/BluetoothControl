@@ -61,8 +61,21 @@ struct SettingsTests {
         let s = Settings(defaults: makeDefaults())
         s.hotkeyOpenMenu = KeyCombo(keyCode: 40, modifiers: NSEvent.ModifierFlags.command.rawValue)
         let candidate = KeyCombo(keyCode: 40, modifiers: NSEvent.ModifierFlags([.command, .capsLock]).rawValue)
-        #expect(s.conflictingActionName(for: candidate, excluding: .toggleBluetooth) == "Open menu")
+        #expect(s.conflictingActionName(for: candidate, excluding: .toggleBluetooth) == "Toggle menu")
         #expect(s.conflictingActionName(for: candidate, excluding: .openMenu) == nil)
+    }
+
+    @Test func conflictUsesTheDeviceNameShownInShortcuts() {
+        let s = Settings(defaults: makeDefaults())
+        let address = "aa-bb-cc-dd-ee-ff"
+        let combo = KeyCombo(keyCode: 18, modifiers: NSEvent.ModifierFlags.command.rawValue)
+        s.hotkeyPerDevice[address] = combo
+        let currentName: (String) -> String? = { $0 == address ? "Space 2" : nil }
+
+        #expect(s.conflictingActionName(for: combo, excluding: .toggleConnectMRU, deviceName: currentName) == "Space 2")
+        s.hotkeyPerDeviceNames[address] = "Former name"
+        #expect(s.conflictingActionName(for: combo, excluding: .toggleConnectMRU, deviceName: currentName) == "Space 2")
+        #expect(s.conflictingActionName(for: combo, excluding: .toggleConnectMRU) == "Former name")
     }
 
     @Test func bindingChangesArePublished() {
