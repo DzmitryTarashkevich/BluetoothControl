@@ -199,6 +199,10 @@ memory. It neither records audio nor changes the microphone or sound effects dev
   adapter off during system sleep and restores it on wake if it was on before sleep.
   If the Mac sleeps again while a power-on request is pending, the app requests power
   off again and restores it on the next wake. A pending power-off request is respected.
+  If a superseded opposite power transition arrives while the latest request is pending,
+  the app retries the latest request once so the delayed transition does not override it.
+  The retry has its own bounded settling time; if a superseded transition cannot be
+  confirmed, wake connections do not proceed on an unconfirmed power state.
   This setting requires the app to be running, applies to system sleep, and may prevent
   Apple Watch unlock. The adapter power API is private and may be unavailable on future
   macOS versions.

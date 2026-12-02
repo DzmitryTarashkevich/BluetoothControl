@@ -125,7 +125,12 @@ final class AppState: ObservableObject {
         bluetoothPoweredOn = power.isPoweredOn
         // When Bluetooth actually goes off, abort in-flight connects so they don't hang on
         // IOBluetooth's internal timeout. Transient/unauthorized states don't count.
-        if wasOn && !bluetoothPoweredOn { cancelConnects(); cancelWakeConnections() }
+        if wasOn && !bluetoothPoweredOn {
+            cancelConnects()
+            // A delayed sleep power-off can arrive after wake requested power on.
+            // Keep the wake plan while that restoration is still pending.
+            if power.pendingPowerTarget != true { cancelWakeConnections() }
+        }
         refresh()
         if wasOn != bluetoothPoweredOn { bluetoothPowerChanged.send(bluetoothPoweredOn) }
     }
@@ -331,8 +336,8 @@ final class AppState: ObservableObject {
             guard let self else { return }
             defer { self.releaseWakeAllowance(allowance) }
             // Bring up the adapter once before launching concurrent device requests.
-            if !self.power.isPoweredOn {
-                self.wakeBluetoothPowerRequested.send()
+            if !self.power.isPoweredOn || self.power.pendingPowerTarget == true {
+                if !self.power.isPoweredOn { self.wakeBluetoothPowerRequested.send() }
                 guard await self.power.powerOnAndWait(), !Task.isCancelled else { return }
             }
             await WakeConnectionRunner.run(targets) { [weak self] address in

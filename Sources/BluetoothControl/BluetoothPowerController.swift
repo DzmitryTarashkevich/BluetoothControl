@@ -35,21 +35,32 @@ final class BluetoothPowerController: NSObject, CBCentralManagerDelegate, Blueto
     var isAuthorized: Bool { authorization != .denied && authorization != .restricted }
 
     /// Whether the private power toggle is available on this macOS.
-    let canTogglePower = PrivatePowerAPI.get != nil && PrivatePowerAPI.set != nil
+    let canTogglePower: Bool
+    private let setControllerPower: ((Bool) -> Void)?
 
     /// Emits on the main actor whenever power or authorization changes.
     let changes = PassthroughSubject<Void, Never>()
 
     private var central: CBCentralManager?
-    private var powerChange: (target: Bool, timeout: Task<Void, Never>, finish: () -> Void)?
+    private var powerChange: (target: Bool, retryAfterSupersededChange: Bool, timeout: Task<Void, Never>, finish: () -> Void)?
 
     /// The app's outstanding request until CoreBluetooth reports that state or it times out.
     var pendingPowerTarget: Bool? { powerChange?.target }
 
     override init() {
         isPoweredOn = (PrivatePowerAPI.get?() ?? 1) == 1
+        canTogglePower = PrivatePowerAPI.get != nil && PrivatePowerAPI.set != nil
+        setControllerPower = PrivatePowerAPI.set.map { setter in { on in setter(on ? 1 : 0) } }
         super.init()
         if !canTogglePower { logEvent(Log.core, "Power API unavailable; Bluetooth toggle hidden") }
+    }
+
+    /// Injectable power backend for deterministic power-transition tests.
+    init(initialPoweredOn: Bool, setControllerPower: @escaping (Bool) -> Void) {
+        isPoweredOn = initialPoweredOn
+        canTogglePower = true
+        self.setControllerPower = setControllerPower
+        super.init()
     }
 
     /// Begin observing. CoreBluetooth delivers the current state asynchronously right
@@ -61,18 +72,28 @@ final class BluetoothPowerController: NSObject, CBCentralManagerDelegate, Blueto
     /// Flip the controller power. The UI updates when the resulting CoreBluetooth event
     /// arrives, keeping a single source of truth for the displayed state.
     func setPower(_ on: Bool) {
-        guard let set = PrivatePowerAPI.set else { return }
+        guard let set = setControllerPower else { return }
         if powerChange?.target != on, powerChange != nil || on != isPoweredOn {
+            let retryAfterSupersededChange = powerChange != nil && powerChange?.target != on
             let finish = Activity.bluetooth.begin("Changing Bluetooth power")
             finishPowerChange()
-            let timeout = Task { [weak self] in
-                do { try await Task.sleep(for: .seconds(8)) }
-                catch { return }
-                if let self { self.finishPowerChange() } else { finish() }
-            }
-            powerChange = (on, timeout, finish)
+            let timeout = powerChangeTimeout(finish: finish)
+            powerChange = (on, retryAfterSupersededChange, timeout, finish)
         }
-        set(on ? 1 : 0)
+        set(on)
+    }
+
+    private func powerChangeTimeout(finish: @escaping () -> Void) -> Task<Void, Never> {
+        Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(8)) }
+            catch { return }
+            guard let self else { finish(); return }
+            let change = self.powerChange
+            let ready = change?.target == true && self.isPoweredOn &&
+                change?.retryAfterSupersededChange == false
+            self.finishPowerChange()
+            if change?.target == true { self.powerOnWaiters.resolveAll(poweredOn: ready) }
+        }
     }
 
     private func finishPowerChange() {
@@ -88,10 +109,11 @@ final class BluetoothPowerController: NSObject, CBCentralManagerDelegate, Blueto
     /// Each caller keeps its own cancellation and deadline while the adapter starts.
     func powerOnAndWait() async -> Bool {
         guard !Task.isCancelled else { return false }
-        if isPoweredOn { return true }
+        if isPoweredOn && powerChange?.retryAfterSupersededChange != true { return true }
         guard canTogglePower else { return false }
-        setPower(true)
-        return await powerOnWaiters.wait(timeout: .seconds(8))
+        if powerChange?.target != true { setPower(true) }
+        // A superseded transition can consume one window before its single retry.
+        return await powerOnWaiters.wait(timeout: .seconds(16))
     }
 
     // CoreBluetooth invokes its delegate off the main thread; hop to the main actor
@@ -100,22 +122,38 @@ final class BluetoothPowerController: NSObject, CBCentralManagerDelegate, Blueto
         let state = central.state
         let authorization = CBManager.authorization
         Task { @MainActor in
-            logEvent(Log.core, "CB state=\(state.rawValue) authorization=\(authorization.rawValue)")
-            var poweredOn = self.isPoweredOn
-            switch state {
-            case .poweredOn: poweredOn = true
-            case .poweredOff, .unsupported: poweredOn = false
-            case .unauthorized, .unknown, .resetting: break
-            @unknown default: break
-            }
-            if let change = self.powerChange, state == (change.target ? .poweredOn : .poweredOff) {
-                self.finishPowerChange()
-            }
-            guard poweredOn != self.isPoweredOn || authorization != self.authorization else { return }
-            self.isPoweredOn = poweredOn
-            self.authorization = authorization
-            if poweredOn { self.powerOnWaiters.resolveAll(poweredOn: true) }
-            self.changes.send()
+            self.observeState(state, authorization: authorization)
         }
+    }
+
+    func observeState(_ state: CBManagerState, authorization: CBManagerAuthorization) {
+        logEvent(Log.core, "CB state=\(state.rawValue) authorization=\(authorization.rawValue)")
+        var poweredOn = isPoweredOn
+        switch state {
+        case .poweredOn: poweredOn = true
+        case .poweredOff, .unsupported: poweredOn = false
+        case .unauthorized, .unknown, .resetting: break
+        @unknown default: break
+        }
+        if let change = powerChange, change.retryAfterSupersededChange,
+           state == (change.target ? .poweredOff : .poweredOn) {
+            powerChange?.retryAfterSupersededChange = false
+            change.timeout.cancel()
+            powerChange?.timeout = powerChangeTimeout(finish: change.finish)
+            logEvent(Log.core, "POWER retry latest request after delayed opposite transition")
+            setControllerPower?(change.target)
+        }
+        if let change = powerChange, !change.retryAfterSupersededChange,
+           state == (change.target ? .poweredOn : .poweredOff) {
+            finishPowerChange()
+        }
+        if state == .poweredOn && powerChange?.target != false &&
+            powerChange?.retryAfterSupersededChange != true {
+            powerOnWaiters.resolveAll(poweredOn: true)
+        }
+        guard poweredOn != isPoweredOn || authorization != self.authorization else { return }
+        isPoweredOn = poweredOn
+        self.authorization = authorization
+        changes.send()
     }
 }
