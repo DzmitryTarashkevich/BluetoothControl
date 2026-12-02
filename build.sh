@@ -81,9 +81,11 @@ fi
 # Optional icons (system SF Symbol used if absent):
 #   Resources/AppIcon.icns           — app icon (Launchpad/Finder), see ICON.md
 #   Resources/trayTemplate.png       — custom menu-bar icon (monochrome template)
+#   Resources/trayHand.png           — high-resolution hand artwork for direct drawing
 #   Resources/btSettingsTemplate.png — footer "system Bluetooth settings" icon (monochrome template)
 [ -f Resources/AppIcon.icns ] && cp Resources/AppIcon.icns "$STAGE/Contents/Resources/AppIcon.icns"
 cp Resources/trayTemplate*.png "$STAGE/Contents/Resources/" 2>/dev/null || true
+[ -f Resources/trayHand.png ] && cp Resources/trayHand.png "$STAGE/Contents/Resources/trayHand.png"
 cp Resources/btSettingsTemplate*.png "$STAGE/Contents/Resources/" 2>/dev/null || true
 
 echo ">> signing bundle with $SIGN_IDENTITY"

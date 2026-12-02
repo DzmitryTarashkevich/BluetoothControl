@@ -103,6 +103,8 @@ see that the device is connected.
   bounded.
 - **Status in the menu bar** (Settings → "Show Bluetooth status in menu bar", on by default):
   an indicator near the icon's upper-right corner shows the number of connected devices.
+  Indicators are centered over the visible hand where their width permits; their left
+  edge never extends left of the hand.
   A horizontal low-battery symbol replaces the number while a connected device is low;
   a blocked auto-connect symbol takes precedence for up to 8 seconds and clears early
   when Bluetooth Control confirms that the same device has connected. Bluetooth off

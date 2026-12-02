@@ -4,9 +4,11 @@ The app already uses custom assets; no new generation is needed to build it.
 
 - `Resources/AppIconArtwork.png` is the 1024px source for the app icon.
   `Resources/AppIcon.icns` is the bundled Finder and Launchpad icon.
-- `Resources/trayArtwork.png` is the source for the menu bar icon. Its runtime
-  representations are `Resources/trayTemplate.png`, `@2x`, and `@3x`.
-- `Resources/btSettingsTemplate*.png` are the footer button templates.
+- `Resources/trayArtwork.png` is the source for the menu bar artwork. The hand is cropped
+  into `Resources/trayHand.png` and drawn directly from that high-resolution source;
+  `trayTemplate.png`, `@2x`, and `@3x` provide the complete fallback artwork. AppKit
+  draws the Bluetooth glyph using `NSImage.bluetoothTemplateName`.
+- `Resources/btSettingsTemplate*.png` are fallbacks for the footer button.
 
 ## Design constraints
 
@@ -16,6 +18,15 @@ slot at different display densities, not three separate icons. Runtime uses temp
 rendering for light/dark appearance; the tray is 17pt high. Footer images are fitted
 into a 14 × 14pt frame within an 18pt-wide alignment slot. Check the visible artwork
 at that size in both appearances; the PNG canvas size alone does not determine it.
+When a menu-bar icon changes, update the README's light and dark status examples,
+feature icons and menu screenshots in the same change. Export status examples from
+the app artwork, then run the README icon checks in `docs/BUILD.md` and visually
+review the rendered README. The app icon is maintained separately.
+For the menu-bar artwork, export representations at its 17pt drawing height
+(17, 34 and 51 pixels high) to avoid an extra resampling step on screen. Preserve
+the aspect ratio and check the combined icon against the system icon at display scale.
+The hand and each status indicator are drawn directly into the final image at their
+display size; avoid introducing intermediate scaled bitmaps in that path.
 
 ## Updating assets
 

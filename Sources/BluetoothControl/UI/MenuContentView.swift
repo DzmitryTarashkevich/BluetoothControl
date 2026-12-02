@@ -2,8 +2,18 @@ import SwiftUI
 import AppKit
 
 struct MenuContentView: View {
-    private static let bluetoothSettingsIcon = Bundle.main.image(forResource: "btSettingsTemplate")
-        .map { Image(nsImage: $0) } ?? Image(systemName: "antenna.radiowaves.left.and.right")
+    private static let bluetoothSettingsIcon: Image = {
+        guard let glyph = NSImage(named: NSImage.bluetoothTemplateName) else {
+            return Bundle.main.image(forResource: "btSettingsTemplate")
+                .map { Image(nsImage: $0) } ?? Image(systemName: "antenna.radiowaves.left.and.right")
+        }
+        let icon = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
+            glyph.draw(in: NSRect(x: 1.5, y: -1.125, width: 16, height: 21))
+            return true
+        }
+        icon.isTemplate = true
+        return Image(nsImage: icon)
+    }()
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject var state: AppState

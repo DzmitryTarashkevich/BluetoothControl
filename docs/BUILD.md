@@ -85,8 +85,8 @@ system sleep, and physical Bluetooth behavior.
 ### README icon alignment
 
 Use `align="absmiddle"` for small inline images in the README, including headings.
-Export the light and dark PNGs from the same transparent icon mask. Use sRGB
-`#797979` for light mode and `#D6D6D6` for dark mode. Run these commands from
+Export the light and dark PNGs from the same transparent icon mask. Use the existing
+README palette, sRGB `#666666` for light mode and `#CCCCCC` for dark mode. Run these commands from
 the repository root on macOS:
 
 ```sh
@@ -98,6 +98,12 @@ The script checks the palette in both modes. With `--write`, it also aligns the
 visible pixels while keeping the PNG size and color profile. Compare the rendered
 icons with adjacent icons at README size in both themes to check stroke weight
 and perceived contrast.
+
+For the menu-bar status examples, align the visible Bluetooth glyphs to the
+idle icon in each theme; the changing status indicator must not shift the glyph.
+Vertical alignment is calculated for the whole group to keep the glyphs level.
+To check or correct just this horizontal alignment, run the same script with
+`--check-status` or `--write-status`. It checks for clipping before moving pixels.
 
 ## Release
 

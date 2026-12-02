@@ -23,6 +23,48 @@ struct TrayIconTests {
         #expect(TrayIcon.alignedOrigin(13.48, scale: 2) == 13.5)
         #expect(TrayIcon.alignedOrigin(13.48, scale: 1) == 13)
     }
+
+    @Test func indicatorsCenterOverHandWithoutCrossingItsLeftEdge() throws {
+        let handCenter: CGFloat = 15
+        let minimumX: CGFloat = 11
+        for indicator in [TrayIndicator.count(2), .count(12), .symbol("battery.25percent"),
+                          .symbol("nosign"), .symbol("exclamationmark")] {
+            let width = try #require(TrayIcon.indicatorArtwork(indicator)).size.width
+            for scale: CGFloat in [1, 2, 3] {
+                let edge = (minimumX * scale).rounded(.up) / scale
+                let x = TrayIcon.indicatorOriginX(handCenter: handCenter, indicatorWidth: width, minimumX: edge)
+                let aligned = TrayIcon.alignedOrigin(x, scale: scale)
+                #expect(aligned >= minimumX)
+                if handCenter - width / 2 >= edge {
+                    #expect(abs(aligned + width / 2 - handCenter) <= 0.5 / scale + 0.001)
+                } else {
+                    #expect(aligned == edge)
+                }
+            }
+        }
+    }
+
+    @Test func pixelPlacementCentersVisibleInkAndKeepsTheHandBoundary() throws {
+        // The shifted phase has an odd visible width, so it can exactly share
+        // the center of the odd-width hand without blurring every indicator.
+        let centered = try #require(TrayIcon.indicatorPixelPlacement(handLeft: 22, handRight: 37,
+            candidates: [(left: 0, right: 4, phase: 0, opticalCenter: 2),
+                         (left: 0, right: 5, phase: 0.5, opticalCenter: 2.5)]))
+        #expect(centered == 27.5)
+
+        // When pixel-width parity prevents an exact bounding-box center, select
+        // the phase whose visible ink is optically closest to the hand's center.
+        let halfPixel = try #require(TrayIcon.indicatorPixelPlacement(handLeft: 22, handRight: 37,
+            candidates: [(left: 0, right: 4, phase: 0, opticalCenter: 2),
+                         (left: 0, right: 4, phase: 0.5, opticalCenter: 2.5)]))
+        #expect(halfPixel == 27.5)
+
+        // A wide indicator cannot share that center without crossing the hand.
+        // Reserve one device pixel for antialiasing when the final template is composited.
+        let wide = try #require(TrayIcon.indicatorPixelPlacement(handLeft: 22, handRight: 37,
+            candidates: [(left: 0, right: 25, phase: 0, opticalCenter: 12.5)]))
+        #expect(wide == 23)
+    }
     @Test func visibleIndicatorArtworkHasConsistentHeight() throws {
         var visibleHeights: [Int] = []
         for indicator in [TrayIndicator.count(2), .symbol("battery.25percent"), .symbol("nosign"), .symbol("exclamationmark")] {
