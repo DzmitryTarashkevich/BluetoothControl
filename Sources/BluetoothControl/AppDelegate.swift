@@ -88,9 +88,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.deviceNameChanged = { [weak appState] in appState?.refresh() }
     }
 
+    func applicationDidBecomeActive(_ notification: Notification) {
+        // A Settings window can remain key while another app is active.
+        appState.refreshNotificationAccess()
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         power.start()
-        notifier.setUp()
+        notifier.setUp(isEnabled: { [weak settings] in settings?.notifyWhenBlocked ?? false })
         installMainMenu()
 
         // Don't disconnect devices that are already connected at launch (e.g. when we
@@ -214,6 +219,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 case .openPrivacySettings:
                     self.openSystemSettings(
                         "x-apple.systempreferences:com.apple.preference.security?Privacy_Bluetooth")
+                case .openNotificationSettings:
+                    let identifier = Bundle.main.bundleIdentifier ?? "io.github.dzmitrytarashkevich.bluetoothcontrol"
+                    self.openSystemSettings("x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(identifier)")
                 }
             }
             .store(in: &cancellables)

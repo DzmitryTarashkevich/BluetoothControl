@@ -24,6 +24,7 @@ final class AppState: ObservableObject {
     }
     @Published private(set) var loginItemStatus: LoginItem.Status
     @Published private(set) var loginItemError: String?
+    @Published private(set) var notificationAccess: NotificationAccess.Status
     /// Hotkey actions the system refused to register (mirrored from HotKeyCenter).
     @Published var hotkeyFailures: Set<HotKeyAction> = []
 
@@ -35,7 +36,7 @@ final class AppState: ObservableObject {
     /// in MenuContentView — otherwise the focused-row pill could persist into a mouse-open.
     @Published private(set) var clearHighlightRequest = 0
 
-    enum Command { case pairDevice, openSettings, openBluetoothSettings, openPrivacySettings }
+    enum Command { case pairDevice, openSettings, openBluetoothSettings, openPrivacySettings, openNotificationSettings }
 
     struct BlockedDevice {
         let address: String
@@ -62,6 +63,7 @@ final class AppState: ObservableObject {
     private let coordinator: ConnectEventCoordinator
     private let usage: UsageTracker
     private let power: BluetoothPowerControlling
+    private let notifier: AppNotifying
     private let clock: AppClock
     private var cancellables: Set<AnyCancellable> = []
     private var refreshTimer: Timer?
@@ -84,11 +86,13 @@ final class AppState: ObservableObject {
         self.settings = settings
         self.usage = usage
         self.power = power
+        self.notifier = notifier
         self.clock = clock
         self.loginItemStatus = LoginItem.status
         self.bluetoothPoweredOn = power.isPoweredOn
         self.bluetoothAuthorized = power.isAuthorized
         self.canTogglePower = power.canTogglePower
+        self.notificationAccess = notifier.access.status.value
 
         deviceOperations.onChange = { [weak self] in self?.refresh() }
         controller.batteryChanged = { [weak self] in self?.refresh() }
@@ -111,6 +115,9 @@ final class AppState: ObservableObject {
                       let device = self.devices.first(where: { $0.address == normalizeAddress(address) }) else { return }
                 self.connect(device)
             }.store(in: &cancellables)
+        notifier.access.status
+            .sink { [weak self] status in self?.notificationAccess = status }
+            .store(in: &cancellables)
 
         settings.$restoreConnectionsAfterWake.dropFirst().sink { [weak self] _ in self?.cancelWakeConnections() }.store(in: &cancellables)
         settings.$alwaysConnectAfterWake.dropFirst().sink { [weak self] _ in self?.cancelWakeConnections() }.store(in: &cancellables)
@@ -462,6 +469,23 @@ final class AppState: ObservableObject {
 
     func openLoginItemsSettings() {
         LoginItem.openSystemSettings()
+    }
+
+    func refreshNotificationAccess() {
+        Task { await notifier.access.refresh() }
+    }
+
+    func requestNotificationAccess() {
+        Task { _ = await notifier.access.requestIfNeeded() }
+    }
+
+    func setNotifyWhenBlocked(_ enabled: Bool) {
+        settings.notifyWhenBlocked = enabled
+        if enabled { requestNotificationAccess() }
+    }
+
+    func openNotificationSettings() {
+        commands.send(.openNotificationSettings)
     }
 
     // MARK: - Diagnostics

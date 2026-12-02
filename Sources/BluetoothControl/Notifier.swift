@@ -6,12 +6,32 @@ import UserNotifications
 @MainActor
 final class Notifier: NSObject, UNUserNotificationCenterDelegate, AppNotifying {
     let connectOnceRequests = PassthroughSubject<String, Never>()
+    let access: NotificationAccess
 
-    private let center = UNUserNotificationCenter.current()
+    private let center: UNUserNotificationCenter?
+    private let deliver: (UNNotificationRequest) -> Void
+    private var isEnabled: () -> Bool = { true }
     private let blockedCategory = "BLOCKED_DEVICE"
     private let connectOnceAction = "CONNECT_ONCE"
 
-    func setUp() {
+    override init() {
+        let center = UNUserNotificationCenter.current()
+        self.center = center
+        access = NotificationAccess(center: center)
+        deliver = { center.add($0) }
+        super.init()
+    }
+
+    init(access: NotificationAccess, deliver: @escaping (UNNotificationRequest) -> Void) {
+        center = nil
+        self.access = access
+        self.deliver = deliver
+        super.init()
+    }
+
+    func setUp(isEnabled: @escaping () -> Bool) {
+        self.isEnabled = isEnabled
+        guard let center else { return }
         center.delegate = self
         let once = UNNotificationAction(identifier: connectOnceAction, title: "Connect once", options: [])
         let category = UNNotificationCategory(identifier: blockedCategory,
@@ -19,9 +39,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate, AppNotifying {
                                               intentIdentifiers: [],
                                               options: [])
         center.setNotificationCategories([category])
-        center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
-            if !granted { log.notice("Notification permission not granted; banners suppressed by the system") }
-        }
+        Task { await access.refresh() }
     }
 
     func notifyBlocked(address: String, name: String, enabled: Bool) {
@@ -45,7 +63,10 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate, AppNotifying {
     private func post(_ content: UNMutableNotificationContent) {
         let request = UNNotificationRequest(identifier: UUID().uuidString,
                                             content: content, trigger: nil)
-        center.add(request)
+        Task { @MainActor [weak self] in
+            guard let self, self.isEnabled(), await self.access.requestIfNeeded(), self.isEnabled() else { return }
+            self.deliver(request)
+        }
     }
 
     // MARK: - Delegate

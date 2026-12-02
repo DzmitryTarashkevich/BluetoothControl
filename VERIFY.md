@@ -46,7 +46,7 @@ installed app at its intended display size in both light and dark appearances.
 | 10 | Notification action | Trigger a blocked connection, expand its notification, and click **Connect once**. If the device takes several attempts to disconnect, verify no block notification appears until one succeeds. Disconnect and trigger another automatic connection. | **Connect once** permits the current session. The next automatic connection is blocked. Repeat with global blocking enabled. |
 | 11 | Allowed device stays connected | Leave a device's auto-connect blocking off and connect it from Control Center. | The device stays connected, with no block notification or `BLOCK` log entry. |
 | 12 | Global auto-connect blocking | Turn on global blocking with mixed individual settings, then turn it off. | Global mode blocks automatic connections for all devices, hides individual blocking controls, and keeps existing sessions connected. Turning it off restores the previous individual settings. |
-| 13 | Notifications setting | In **Settings → General → Auto-connect blocking**, turn off **Notify when blocked** and trigger a blocked connection. | The app disconnects the device without showing a block notification. |
+| 13 | Notifications setting and permission | In **Settings → General → Auto-connect blocking**, turn off **Notify when blocked** and trigger a blocked connection. On a test account with notification access not yet decided, open Settings and choose **Allow Notifications…**; repeat with access denied, then use **Open Notifications…** and return to the same Settings window after allowing access. | Blocking works without a notification while the app setting is off. macOS permission is not requested just by launching the app. A denied permission is explained, the button opens the app's macOS notification settings, and the explanation clears after access is allowed. |
 | 14 | State persistence | Block a device, quit, and relaunch. | Blocking is restored. The `LAUNCH` log entry's `blocked=` field includes that device reference. |
 | 15 | Reconnect limit | Keep triggering connections for a blocked device within 30 seconds. Trigger another blocked device while the first is at the limit. | The first ten enforcement attempts run. The next logs `STORM limit 10 in 30s` and waits until the oldest attempt leaves the window. It tries again if still connected. The other device has its own limit. |
 | 15a | Check output after a block | In **Settings → General → Auto-connect blocking**, turn on **Check audio output after a block**. Keep an output active, then trigger a blocked Bluetooth audio device. Test a fallback to any other output after the disconnect and a case where macOS returns to the original output itself. | When the original output is still available, the app requests one restoration after a fallback. It leaves a return by macOS alone, and the same scenario with the option off produces no restore request. |
@@ -81,7 +81,8 @@ the login item and refreshing the displayed status on return to the window.
 
 ## Pair a Bluetooth device
 
-To verify first-time pairing, use a spare unpaired accessory. Enable global auto-connect
+To verify first-time pairing, use an unpaired accessory, including one previously forgotten
+for this test. Enable global auto-connect
 blocking, choose **More → Pair Device…**, and put the accessory in pairing mode. Select it
 in the macOS window and click **Pair**. The accessory appears in the Bluetooth Control
 menu. Its first connection stays active and the next automatic connection is blocked.

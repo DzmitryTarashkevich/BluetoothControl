@@ -27,6 +27,13 @@ the first disconnect attempt fails, a later successful attempt can send that
 notification once. The notification setting and reconnect limit still apply.
 Auto-connect blocking stays in effect for future connections.
 
+**Notify when blocked** is on by default. The app checks macOS notification access at
+launch without requesting it. It asks when the user enables the setting, chooses
+**Allow Notifications…**, or the first enabled block notification is ready. If macOS
+denies access, Settings shows that notifications are off and offers **Open Notifications…**.
+Returning to the Settings window refreshes the permission status. Turning the setting off
+while a permission request is open suppresses the pending notification.
+
 Enabling auto-connect blocking does **not** disconnect an existing connection. Devices connected
 when the app starts also stay connected until their first disconnect, including across
 sleep/wake.
@@ -205,7 +212,8 @@ memory. It neither records audio nor changes the microphone or sound effects dev
   confirmed, wake connections do not proceed on an unconfirmed power state.
   This setting requires the app to be running, applies to system sleep, and may prevent
   Apple Watch unlock. The adapter power API is private and may be unavailable on future
-  macOS versions.
+  macOS versions. This dependency and the system pairing-window filter are accepted
+  compatibility compromises, not release blockers; recheck them after macOS updates.
 - **Restore connections after wake** and **Always connect specific devices after wake** are
   both off by default. Restore reconnects all devices that were connected immediately before
   sleep, independently of the device list. Always connect reconnects selected devices on every

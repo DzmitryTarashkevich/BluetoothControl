@@ -101,8 +101,9 @@ final class FakeNotifier: AppNotifying {
     private(set) var blocked: [String] = []
     private(set) var storms: [String] = []
     let connectOnceRequests = PassthroughSubject<String, Never>()
+    let access = NotificationAccess(readStatus: { .allowed }, requestAuthorization: {})
 
-    func setUp() {}
+    func setUp(isEnabled: @escaping () -> Bool) {}
 
     func notifyBlocked(address: String, name: String, enabled: Bool) {
         if enabled { blocked.append(address) }

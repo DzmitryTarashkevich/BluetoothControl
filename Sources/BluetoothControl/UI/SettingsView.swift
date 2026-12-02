@@ -77,7 +77,26 @@ struct GeneralTab: View {
             Section("Auto-connect blocking") {
                 SettingsRow(title: "Notify when blocked", symbol: "bell",
                             help: "Use Connect once in the notification to reconnect.") {
-                    Toggle("Notify when blocked", isOn: $settings.notifyWhenBlocked).labelsHidden()
+                    Toggle("Notify when blocked", isOn: Binding(
+                        get: { settings.notifyWhenBlocked },
+                        set: { state.setNotifyWhenBlocked($0) })).labelsHidden()
+                }
+                if settings.notifyWhenBlocked && state.notificationAccess == .notDetermined {
+                    HStack {
+                        Text("Allow notifications to use Connect once.")
+                            .font(.caption).foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Allow Notifications…") { state.requestNotificationAccess() }
+                            .controlSize(.small)
+                    }
+                } else if settings.notifyWhenBlocked && state.notificationAccess == .denied {
+                    HStack {
+                        Text("Notifications are off in macOS.")
+                            .font(.caption).foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Open Notifications…") { state.openNotificationSettings() }
+                            .controlSize(.small)
+                    }
                 }
                 SettingsRow(title: "Check audio output after a block", symbol: "speaker.wave.2",
                             help: "If macOS leaves audio on a different output after the block, Bluetooth Control tries once to switch back.") {

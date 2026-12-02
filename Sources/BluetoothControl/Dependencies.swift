@@ -65,7 +65,8 @@ protocol BlockNotifying: AnyObject {
 @MainActor
 protocol AppNotifying: BlockNotifying {
     var connectOnceRequests: PassthroughSubject<String, Never> { get }
-    func setUp()
+    var access: NotificationAccess { get }
+    func setUp(isEnabled: @escaping () -> Bool)
 }
 
 /// Time source + delayed work, injectable so policy timing is testable.
