@@ -1,7 +1,7 @@
 <div align="center">
   <h1><sup><img src="Resources/AppIconArtwork.png" width="72" align="middle" alt="App icon"></sup> Bluetooth Control</h1>
   <p>A lightweight menu bar app that gives you more control over Bluetooth on your Mac.</p>
-  <p><a href="https://github.com/DzmitryTarashkevich/BluetoothControl/releases/tag/v1.0-rc.6"><img src="docs/images/view-releases.png" width="172" alt="View latest release"></a></p>
+  <p><a href="https://github.com/DzmitryTarashkevich/BluetoothControl/releases/tag/v1.0-rc.7"><img src="docs/images/view-releases.png" width="172" alt="View latest release"></a></p>
   <p>
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/images/bluetooth-menu.png">
@@ -28,7 +28,7 @@
 
 ## Install
 
-1. Download the ZIP from the [latest release](https://github.com/DzmitryTarashkevich/BluetoothControl/releases/tag/v1.0-rc.6), unzip it, and move **Bluetooth Control.app** to **Applications**.
+1. Download the ZIP from the [latest release](https://github.com/DzmitryTarashkevich/BluetoothControl/releases/tag/v1.0-rc.7), unzip it, and move **Bluetooth Control.app** to **Applications**.
 2. Open the app for the first time.
    - If macOS blocks the app, open **System Settings → Privacy & Security**, scroll down to **Security**, and click **Open Anyway**. We plan to remove this step with Apple Developer ID signing and notarization.
    - Allow Bluetooth access when prompted.
