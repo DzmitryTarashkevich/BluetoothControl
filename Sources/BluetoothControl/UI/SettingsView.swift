@@ -64,10 +64,6 @@ struct GeneralTab: View {
                         }
                     }
                 }
-                SettingsRow(title: "Notify when auto-connect is blocked", symbol: "bell",
-                            help: "Use Connect once in the notification to reconnect.") {
-                    Toggle("Notify when auto-connect is blocked", isOn: $settings.notifyWhenBlocked).labelsHidden()
-                }
                 SettingsRow(title: "Show Bluetooth status in menu bar", symbol: "menubar.rectangle",
                             trayPreview: (settings.dynamicTrayIcon, state.trayState, state.devices.filter(\.isConnected).count)) {
                     Toggle("Show Bluetooth status in menu bar", isOn: $settings.dynamicTrayIcon).labelsHidden()
@@ -75,6 +71,17 @@ struct GeneralTab: View {
                 SettingsRow(title: "Show action pop-ups", symbol: "rectangle.on.rectangle",
                             help: "For device and Bluetooth power shortcuts, wake connections, and Bluetooth power restoration after sleep.") {
                     Toggle("Show action pop-ups", isOn: $settings.showHotkeyHUD).labelsHidden()
+                }
+            }
+
+            Section("Auto-connect blocking") {
+                SettingsRow(title: "Notify when blocked", symbol: "bell",
+                            help: "Use Connect once in the notification to reconnect.") {
+                    Toggle("Notify when blocked", isOn: $settings.notifyWhenBlocked).labelsHidden()
+                }
+                SettingsRow(title: "Check audio output after a block", symbol: "speaker.wave.2",
+                            help: "If macOS leaves audio on a different output after the block, Bluetooth Control tries once to switch back.") {
+                    Toggle("Check audio output after a block", isOn: $settings.restorePreviousAudioOutput).labelsHidden()
                 }
             }
 

@@ -24,7 +24,7 @@ Settings, Control Center, or the device itself looks like an automatic connectio
 is disconnected. After the app confirms the disconnect, the notification offers
 **Connect once** to start a manual connection. If the link is still coming up or
 the first disconnect attempt fails, a later successful attempt can send that
-notification once. The notification setting and reconnect cooldown still apply.
+notification once. The notification setting and reconnect limit still apply.
 Auto-connect blocking stays in effect for future connections.
 
 Enabling auto-connect blocking does **not** disconnect an existing connection. Devices connected
@@ -37,15 +37,29 @@ Other connections of a device with auto-connect blocked are disconnected. Before
 each disconnect attempt, the app checks whether the connection is still blocked.
 A later permission stops further attempts. Turning Bluetooth off cancels pending
 disconnect attempts and checks for that power cycle. The app reschedules checks for
-links that are still coming up, duplicate callbacks, reconnect cooldowns, and failed
-disconnects. A periodic check every 30 seconds, plus checks after wake and 3 seconds
-after Bluetooth powers on, catches missed connect notifications.
+links that are still coming up, duplicate callbacks, deferred disconnects, and failed
+disconnects. For each device the app starts at most ten enforcement attempts in any
+rolling 30 seconds, including failed attempts. An enforcement attempt can send multiple
+Bluetooth disconnect requests while it verifies the link. At the limit, the app checks
+again when the oldest attempt leaves the window. A periodic check every 30 seconds,
+plus checks after wake and 3 seconds after Bluetooth powers on, catches missed connect
+notifications.
 Each check reads the state of all paired devices under blocking, including devices
 the app last saw disconnected. A disconnect event, a confirmed disconnected
 reading, or a confirmed Bluetooth power-off ends a blocked device's permitted session.
 Powering Bluetooth off also clears pending manual connection allowances. If no break
 in the session is observed between a disconnect and a reconnect, the check can only
 see that the device is connected.
+
+**Check audio output after a block** in Settings → General → Auto-connect blocking is off by default. When enabled,
+a change from an existing system audio output to a Bluetooth device can be linked to a
+confirmed auto-connect block for that device. If macOS moves audio to a different output
+as the blocked device disconnects and the previous output is still available, the app
+selects it once. A return by macOS, a further output change, or an unconfirmed match
+ends the recovery without changing the sound output. A manual selection made at the
+same time as the fallback can be replaced once because Core Audio reports the selection
+without its source. The option observes output changes and keeps recent selections in
+memory. It neither records audio nor changes the microphone or sound effects device.
 
 ## Features
 
@@ -75,11 +89,9 @@ see that the device is connected.
   Its device list has a height limit and scrolls when needed, with an overlay scroll indicator
   independent of the system scroll bar setting. Neutral battery information
   and shortcut hints use the secondary appearance; low battery remains red.
-- After three enforcement attempts in 30 seconds, pause enforcement for that device
-  for 15 seconds. A device that reconnects during the pause may stay connected until
-  it is checked again. A reconnect detected during the pause is rechecked at its end.
-  Show the reconnect warning at most once per 10 minutes and mute repeated block
-  notifications during that interval.
+- When a device hits the disconnect limit, show its reconnect warning at most once
+  per 10 minutes and mute repeated block notifications during that interval. The device
+  may stay connected until its next enforcement check.
 - Re-arm and re-sweep after the Mac wakes from sleep (permitted sessions are kept).
 - **Device names match System Settings.** The list uses the user-assigned name when macOS
   has one, and the name the device advertises otherwise. Names are read on each refresh,
@@ -257,7 +269,7 @@ when a build has no feed URL or Sparkle public key.
   connect notifications and timers wake the app on their own.
 - Test hooks `BTGATE_LOGFILE` (overrides the event-log path) / `BTGATE_PREBLOCK` are no-ops
   unless set.
-- Blocklist, settings and shortcut bindings persist. Manual grace and storm backoff are
+- Blocklist, settings and shortcut bindings persist. Manual grace and disconnect attempt counts are
   in memory and reset on app restart.
 - Global pause with a user-selected duration remains deferred.
 - Battery levels come from undocumented IOBluetooth properties. They are read defensively:

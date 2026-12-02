@@ -44,7 +44,10 @@ Hover over a device and click <picture><source media="(prefers-color-scheme: dar
 
 > **Note:** macOS has no per-device auto-connect switch. Bluetooth Control detects and disconnects unwanted connections just after they start, so a blocked device may connect briefly. Existing connections stay active until they disconnect.
 
-Enable **Settings → General →** <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-bell-inline-dark.png"><img src="docs/images/readme-bell-inline-light.png" width="20" height="20" align="absmiddle" alt=""></picture> **Notify when auto-connect is blocked** to get a notification with **Connect once** after the device disconnects.
+Options in **Settings → General → Auto-connect blocking**
+
+- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-bell-inline-dark.png"><img src="docs/images/readme-bell-inline-light.png" width="20" height="20" align="absmiddle" alt=""></picture> **Notify when blocked** — show a notification after a blocked device disconnects. Choose **Connect once** to allow connection this time.
+- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-audio-inline-dark.png"><img src="docs/images/readme-audio-inline-light.png" width="20" height="20" align="absmiddle" alt=""></picture> **Check audio output after a block** — add a fallback check: if macOS selects the wrong output after a block, try once to restore the previous output, if available.
 
 ### <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-shortcuts-heading-dark.png"><img src="docs/images/feature-shortcuts-heading-light.png" width="32" height="32" align="absmiddle" alt=""></picture>Keyboard Shortcuts
 

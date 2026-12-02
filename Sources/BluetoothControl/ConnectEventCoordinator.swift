@@ -2,11 +2,11 @@ import Combine
 import Foundation
 
 /// Decides what to do when a device connects. Owns the manual-vs-auto distinction,
-/// debounce, permitted sessions and reconnect-storm backoff. The only place that triggers
+/// debounce, permitted sessions and reconnect rate limiting. The only place that triggers
 /// a forced disconnect in normal operation.
 ///
 /// Enforcement never relies on a single connect notification: whenever a check can't be
-/// completed now (link not up yet, debounced, storm cooldown, disconnect failed) a recheck
+/// completed now (link not up yet, debounced, rate limited, disconnect failed) a recheck
 /// is scheduled, and `sweepBlockedConnected()` (periodic, wake, power-on) catches anything
 /// else (e.g. a missed notification). Every sweep respects permitted sessions.
 @MainActor
@@ -45,18 +45,16 @@ final class ConnectEventCoordinator {
     private var lastHandled: [String: Date] = [:]
     let debounceWindow: TimeInterval = 2
 
-    // Reconnect-storm backoff: if a device keeps coming back, pause for a while (and warn
-    // once), then check again when the pause ends. A device may stay connected meanwhile.
-    private var disconnectAttempts: [String: [Date]] = [:]
-    let stormThreshold = 3
-    let stormWindow: TimeInterval = 30
-    private var stormCooldownUntil: [String: Date] = [:]
-    let stormCooldown: TimeInterval = 15
+    // Keep an independent rolling budget per device. A retry loop uses one slot,
+    // even if the native disconnect takes several requests or cannot be confirmed.
+    private var disconnectAttempts: [String: [TimeInterval]] = [:]
+    private let disconnectLimit = 10
+    private let attemptWindow: TimeInterval = 30
     private var stormNotified: [String: Date] = [:]
     private let stormNotifyInterval: TimeInterval = 600
 
     // In-flight forceDisconnect loops, so overlapping triggers (a connect event + a sweep)
-    // don't run duplicate retry loops or double-count toward the storm threshold.
+    // don't run duplicate retry loops or use multiple slots for one retry loop.
     private var disconnecting: [String: Task<Void, Never>] = [:]
     // Only event-driven blocks offer Connect once. Carry that intent until the
     // disconnect completes, even if a sweep performs the next attempt.
@@ -68,7 +66,7 @@ final class ConnectEventCoordinator {
     // The value records the reason for logging. Cleared on disconnect.
     private var permittedSessions: [String: String] = [:]
 
-    private var rechecks: [String: AnyCancellable] = [:]
+    private var rechecks: [String: (task: AnyCancellable, waitsForBudget: Bool)] = [:]
     private var checkingConnections: [String: Task<Void, Never>] = [:]
     private var activeSweep: Task<Void, Never>?
     let linkSettleDelay: TimeInterval = 1.5
@@ -291,18 +289,12 @@ final class ConnectEventCoordinator {
         }
         lastHandled[key] = now
 
-        evaluateBlocked(key, name: name, now: now, trigger: "connect event")
+        evaluateBlocked(key, name: name, trigger: "connect event")
     }
 
     /// Policy for a blocked + connected device that isn't a manual grace connect.
-    private func evaluateBlocked(_ key: String, name: String, now: Date, trigger: String) {
+    private func evaluateBlocked(_ key: String, name: String, trigger: String) {
         guard disconnecting[key] == nil else { return }
-        if let cooldown = stormCooldownUntil[key], cooldown > now {
-            let wait = cooldown.timeIntervalSince(now)
-            logEvent(Log.policy, "STORM cooldown — [\(diagnosticDeviceID(key))]; disconnect deferred \(Int(wait.rounded(.up)))s (\(trigger))")
-            scheduleRecheck(key, after: wait, reason: "storm cooldown end")
-            return
-        }
 
         disconnecting[key] = Task {
             defer {
@@ -313,17 +305,16 @@ final class ConnectEventCoordinator {
                 clearPendingBlock(key)
                 return
             }
+            guard startDisconnectAttempt(key, name: name, trigger: trigger) else { return }
             logEvent(Log.policy, "BLOCK (\(trigger)) — [\(diagnosticDeviceID(key))]; disconnecting")
             let canNotify = !inStormQuietPeriod(key, now: clock.now)
-            // Count enforcement attempts, including failures, to bound persistent reconnects.
-            recordAttempt(key, name: name)
             let finishActivity = Activity.bluetooth.begin("Disconnecting a blocked Bluetooth device")
             defer { finishActivity() }
             let result = await controller.forceDisconnect(address: key) { self.shouldDisconnect(key) }
             switch result {
             case .disconnected:
                 logEvent(Log.policy, "DISCONNECT ok — [\(diagnosticDeviceID(key))]")
-                guard !Task.isCancelled else { clearPendingBlock(key); return }
+                guard !Task.isCancelled, shouldDisconnect(key) else { clearPendingBlock(key); return }
                 reportConfirmedBlock(key, name: name, canNotify: canNotify)
             case .failed:
                 logEvent(Log.policy, "DISCONNECT FAILED — [\(diagnosticDeviceID(key))]")
@@ -403,7 +394,7 @@ final class ConnectEventCoordinator {
                         continue
                     }
                     guard needsRecheck(address) else { continue }
-                    evaluateBlocked(address, name: device.name, now: clock.now,
+                    evaluateBlocked(address, name: device.name,
                                     trigger: "sweep: \(reason)")
                 case .disconnected:
                     confirmedDisconnectedOnRecheck(address)
@@ -441,12 +432,16 @@ final class ConnectEventCoordinator {
 
     // MARK: - Rechecks
 
-    private func scheduleRecheck(_ key: String, after delay: TimeInterval, reason: String) {
-        rechecks[key] = clock.schedule(after: delay + 0.05) { [weak self] in
+    private func scheduleRecheck(_ key: String, after delay: TimeInterval, reason: String,
+                                 waitsForBudget: Bool = false) {
+        // Duplicate callbacks must not push an already scheduled budget recheck back.
+        guard rechecks[key]?.waitsForBudget != true else { return }
+        let task = clock.schedule(after: delay + 0.05) { [weak self] in
             guard let self else { return }
             self.rechecks[key] = nil
             self.recheck(key, reason: reason)
         }
+        rechecks[key] = (task, waitsForBudget)
     }
 
     var pendingRecheckCount: Int { rechecks.count }
@@ -464,9 +459,8 @@ final class ConnectEventCoordinator {
             }
             guard !Task.isCancelled, states[key] == .connected, needsRecheck(key) else { return }
             controller.observeDisconnect(address: key)
-            let now = clock.now
-            lastHandled[key] = now
-            evaluateBlocked(key, name: controller.name(of: key), now: now,
+            lastHandled[key] = clock.now
+            evaluateBlocked(key, name: controller.name(of: key),
                             trigger: "recheck: \(reason)")
         }
     }
@@ -484,21 +478,22 @@ final class ConnectEventCoordinator {
 
     // MARK: - Storm detection
 
-    private func recordAttempt(_ address: String, name: String) {
-        let now = clock.now
-        var times = (disconnectAttempts[address] ?? []).filter { now.timeIntervalSince($0) < stormWindow }
-        times.append(now)
-        disconnectAttempts[address] = times
-        if times.count >= stormThreshold {
-            stormCooldownUntil[address] = now.addingTimeInterval(stormCooldown)
-            disconnectAttempts[address] = []
-            logEvent(Log.policy, "STORM backoff \(Int(stormCooldown))s — [\(diagnosticDeviceID(address))]: "
-                + "\(times.count) disconnects in \(Int(stormWindow))s")
-            if !inStormQuietPeriod(address, now: now) {
-                stormNotified[address] = now
+    private func startDisconnectAttempt(_ address: String, name: String, trigger: String) -> Bool {
+        let now = clock.elapsed
+        var attempts = disconnectAttempts[address, default: []].filter { now - $0 < attemptWindow }
+        if attempts.count == disconnectLimit, let oldest = attempts.first {
+            let wait = oldest + attemptWindow - now
+            logEvent(Log.policy, "STORM limit \(disconnectLimit) in \(Int(attemptWindow))s — [\(diagnosticDeviceID(address))]; disconnect deferred \(Int(wait.rounded(.up)))s (\(trigger))")
+            scheduleRecheck(address, after: wait, reason: "disconnect budget available", waitsForBudget: true)
+            if !inStormQuietPeriod(address, now: clock.now) {
+                stormNotified[address] = clock.now
                 notifier.notifyStorm(name: name, enabled: settings.notifyWhenBlocked)
             }
+            return false
         }
+        attempts.append(now)
+        disconnectAttempts[address] = attempts
+        return true
     }
 
     private func inStormQuietPeriod(_ address: String, now: Date) -> Bool {
@@ -510,11 +505,11 @@ final class ConnectEventCoordinator {
     /// over a long-running session.
     private func pruneStaleState(now: Date) {
         manualGraceUntil = manualGraceUntil.filter { $0.value > now }
-        lastHandled = lastHandled.filter { now.timeIntervalSince($0.value) < stormWindow }
-        stormCooldownUntil = stormCooldownUntil.filter { $0.value > now }
+        lastHandled = lastHandled.filter { now.timeIntervalSince($0.value) < attemptWindow }
         stormNotified = stormNotified.filter { now.timeIntervalSince($0.value) < stormNotifyInterval }
+        let elapsed = clock.elapsed
         disconnectAttempts = disconnectAttempts.filter { entry in
-            entry.value.contains { now.timeIntervalSince($0) < stormWindow }
+            entry.value.contains { elapsed - $0 < attemptWindow }
         }
     }
 
@@ -526,11 +521,16 @@ final class ConnectEventCoordinator {
                 .map { "\($0.key) (\(Int($0.value.timeIntervalSince(now)))s)" }
                 .sorted().joined(separator: ", ")
         }
+        let elapsed = clock.elapsed
+        let recentAttempts = disconnectAttempts.compactMap { address, times -> String? in
+            let count = times.count { elapsed - $0 < attemptWindow }
+            return count > 0 ? "\(diagnosticDeviceID(address)) (\(count)/\(disconnectLimit))" : nil
+        }.sorted().joined(separator: ", ")
         return """
         permittedSessions: \(permittedSessions.map { "\($0.key) (\($0.value))" }.sorted().joined(separator: ", "))
         wakeAllowance: \(wakeAllowance?.addresses.map(diagnosticDeviceID).sorted().joined(separator: ", ") ?? "")
         manualGrace: \(fmt(manualGraceUntil))
-        stormCooldown: \(fmt(stormCooldownUntil))
+        recentDisconnectAttempts: \(recentAttempts)
         disconnecting: \(disconnecting.keys.sorted().joined(separator: ", "))
         pendingRechecks: \(rechecks.keys.sorted().joined(separator: ", "))
         """

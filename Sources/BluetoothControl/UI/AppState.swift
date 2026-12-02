@@ -479,6 +479,7 @@ final class AppState: ObservableObject {
         trayState: \(trayState)
         loginItem: \(loginItemStatus)
         hotkeyFailures: \(hotkeyFailures.count)
+        restorePreviousAudioOutput: \(settings.restorePreviousAudioOutput)
         manualOnlyForAll: \(settings.manualOnlyForAll)
         manualOnly: \(blocklist.blocked.map(diagnosticDeviceID).sorted().joined(separator: ", "))
         disableBluetoothDuringSleep: \(settings.disableBluetoothDuringSleep)

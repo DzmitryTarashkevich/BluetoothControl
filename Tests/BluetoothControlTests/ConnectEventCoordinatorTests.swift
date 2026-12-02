@@ -311,23 +311,61 @@ struct ConnectEventCoordinatorTests {
         #expect(!controller.isConnected(addr))
     }
 
-    @Test func stormDefersThenRecheckDisconnects() async {
-        for _ in 0..<3 {
+    @Test func eleventhAttemptWaitsUntilOldestAttemptLeavesRollingWindow() async {
+        for attempt in 1...10 {
             await autoConnect()
-            clock.advance(by: 3)
+            #expect(controller.forceDisconnectCalls.count == attempt)
+            coordinator.deviceDisconnected(address: addr)
+            clock.advance(by: 1)
         }
-        #expect(controller.forceDisconnectCalls.count == 3)
+        #expect(notifier.storms.isEmpty)
+
+        await autoConnect()
+        #expect(controller.forceDisconnectCalls.count == 10)
+        #expect(controller.isConnected(addr))
         #expect(notifier.storms.count == 1)
 
-        // The Anker case: reconnect during cooldown must not stay connected.
-        await autoConnect()
-        #expect(controller.forceDisconnectCalls.count == 3)
-        #expect(controller.isConnected(addr))
-        #expect(coordinator.pendingRecheckCount == 1)
-
-        clock.advance(by: coordinator.stormCooldown)
+        let other = "11-22-33-44-55-66"
+        controller.add(other, connected: true)
+        blocklist.setBlocked(true, address: other)
+        coordinator.sweepBlockedConnected(reason: "periodic")
         await coordinator.waitForPendingDisconnects()
-        #expect(controller.forceDisconnectCalls.count == 4)
+        #expect(controller.forceDisconnectCalls.last == other)
+        #expect(controller.forceDisconnectCalls.filter { $0 == addr }.count == 10)
+
+        clock.advance(by: 19.9)
+        await autoConnect()
+        await autoConnect() // Duplicate callback cannot supersede the budget recheck.
+        #expect(controller.isConnected(addr))
+        clock.advance(by: 0.2)
+        await coordinator.waitForPendingDisconnects()
+        #expect(!controller.isConnected(addr))
+        #expect(controller.forceDisconnectCalls.filter { $0 == addr }.count == 11)
+
+        coordinator.deviceDisconnected(address: addr)
+        await autoConnect()
+        #expect(controller.isConnected(addr))
+        #expect(controller.forceDisconnectCalls.filter { $0 == addr }.count == 11)
+        clock.advance(by: 1)
+        await coordinator.waitForPendingDisconnects()
+        #expect(controller.forceDisconnectCalls.filter { $0 == addr }.count == 12)
+        #expect(notifier.storms.count == 1)
+    }
+
+    @Test func failedDisconnectsUseTheSameRollingBudget() async {
+        controller.setConnected(addr, true)
+        controller.disconnectSucceeds = false
+        for _ in 0..<11 {
+            coordinator.sweepBlockedConnected(reason: "periodic")
+            await coordinator.waitForPendingDisconnects()
+        }
+        #expect(controller.forceDisconnectCalls.count == 10)
+        #expect(notifier.storms.count == 1)
+
+        controller.disconnectSucceeds = true
+        clock.advance(by: 30.1)
+        await coordinator.waitForPendingDisconnects()
+        #expect(controller.forceDisconnectCalls.count == 11)
         #expect(!controller.isConnected(addr))
     }
 

@@ -72,11 +72,17 @@ protocol AppNotifying: BlockNotifying {
 @MainActor
 protocol AppClock {
     var now: Date { get }
+    var elapsed: TimeInterval { get }
     func schedule(after delay: TimeInterval, _ work: @escaping @MainActor () -> Void) -> AnyCancellable
 }
 
 struct SystemClock: AppClock {
+    private let start = ContinuousClock.now
     var now: Date { Date() }
+    var elapsed: TimeInterval {
+        let duration = start.duration(to: .now).components
+        return Double(duration.seconds) + Double(duration.attoseconds) / 1e18
+    }
 
     func schedule(after delay: TimeInterval, _ work: @escaping @MainActor () -> Void) -> AnyCancellable {
         let task = Task { @MainActor in

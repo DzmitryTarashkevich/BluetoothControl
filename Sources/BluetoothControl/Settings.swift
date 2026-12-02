@@ -9,6 +9,11 @@ final class Settings: ObservableObject {
         didSet { defaults.set(notifyWhenBlocked, forKey: notifyKey) }
     }
 
+    /// Return to the last output after a blocked device takes over the sound.
+    @Published var restorePreviousAudioOutput: Bool {
+        didSet { defaults.set(restorePreviousAudioOutput, forKey: "restorePreviousAudioOutput") }
+    }
+
     /// Show keyboard shortcut labels in the menu. On by default.
     @Published var showShortcutsInMenu: Bool {
         didSet { defaults.set(showShortcutsInMenu, forKey: "showShortcutsInMenu") }
@@ -121,6 +126,7 @@ final class Settings: ObservableObject {
         self.wakeDevices = Set((defaults.stringArray(forKey: "wakeDevices") ?? []).map(normalizeAddress))
         self.disableBluetoothDuringSleep = defaults.bool(forKey: "disableBluetoothDuringSleep")
         self.notifyWhenBlocked = defaults.bool(forKey: notifyKey)
+        self.restorePreviousAudioOutput = defaults.bool(forKey: "restorePreviousAudioOutput")
         self.showShortcutsInMenu = defaults.bool(forKey: "showShortcutsInMenu")
         self.showHotkeyHUD = defaults.bool(forKey: hudKey)
         self.dynamicTrayIcon = defaults.bool(forKey: dynamicTrayIconKey)

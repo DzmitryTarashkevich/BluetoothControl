@@ -140,7 +140,9 @@ final class FakePowerController: BluetoothPowerControlling {
 final class TestClock: AppClock {
     private struct Job { let id: Int; let due: Date; let work: @MainActor () -> Void }
 
+    private let start = Date(timeIntervalSince1970: 1_000_000)
     private(set) var now = Date(timeIntervalSince1970: 1_000_000)
+    var elapsed: TimeInterval { now.timeIntervalSince(start) }
     private var jobs: [Job] = []
     private var cancelled: Set<Int> = []
     private var nextID = 0

@@ -16,6 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let notifier: AppNotifying
     private let controller: BluetoothDeviceControlling
     private let power: BluetoothPowerControlling
+    private let audioOutputRestoration: AudioOutputRestoration
     private lazy var sleepBluetooth = SleepBluetoothCoordinator { [weak self] on in
         guard let self else { return }
         if on && !self.power.isPoweredOn { self.hud.showBluetoothHUD(currentlyOn: false) }
@@ -51,9 +52,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Assembles the same app and views with either macOS services or test substitutes.
     init(controller: BluetoothDeviceControlling, power: BluetoothPowerControlling,
          notifier: AppNotifying, defaults: UserDefaults, clock: AppClock,
-         wakeNotifications: NotificationCenter = NSWorkspace.shared.notificationCenter) {
+         wakeNotifications: NotificationCenter = NSWorkspace.shared.notificationCenter,
+         audioRouting: AudioOutputRouting = CoreAudioOutput()) {
         self.controller = controller
         self.power = power
+        audioOutputRestoration = AudioOutputRestoration(routing: audioRouting, clock: clock)
         self.notifier = notifier
         wakeObserver = WakeObserver(notificationCenter: wakeNotifications, clock: clock)
         blocklist = Blocklist(defaults: defaults)
@@ -132,6 +135,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         housekeepingTimer?.invalidate()
         hotKeyCenter.unregisterAll()
         controller.stopObservingConnections()
+        audioOutputRestoration.setEnabled(false)
         appState.cancelWakeConnections()
         stopObservingSleepAndWake()
         EventLog.flush()
@@ -143,6 +147,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .sink { [weak self] in
                 guard let self else { return }
                 logEvent(Log.core, "SLEEP notification — start, enabled=\(self.settings.disableBluetoothDuringSleep), powered=\(self.power.isPoweredOn)")
+                self.audioOutputRestoration.reset()
                 self.appState.captureSleepConnections()
                 logEvent(Log.core, "SLEEP notification — connection snapshot captured")
                 self.sleepBluetooth.sleep(enabled: self.settings.disableBluetoothDuringSleep,
@@ -184,6 +189,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - AppState subscriptions
 
     private func subscribeToAppState() {
+        settings.$restorePreviousAudioOutput.removeDuplicates()
+            .sink { [weak self] enabled in self?.audioOutputRestoration.setEnabled(enabled) }
+            .store(in: &cancellables)
+        coordinator.events
+            .sink { [weak self] event in
+                if case let .blocked(address, _) = event {
+                    self?.audioOutputRestoration.confirmedBlock(address: address)
+                }
+            }
+            .store(in: &cancellables)
+
         appState.commands
             .sink { [weak self] command in
                 guard let self else { return }
@@ -227,6 +243,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     self.scheduleSweep(after: .seconds(3), reason: "power on")
                 } else {
                     self.sweepTask?.cancel()
+                    self.audioOutputRestoration.reset()
                     self.coordinator.bluetoothPoweredOff()
                     self.controller.bluetoothPoweredOff()
                 }

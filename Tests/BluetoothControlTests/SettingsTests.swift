@@ -72,6 +72,14 @@ struct SettingsTests {
         let reloaded = Settings(defaults: defaults)
         #expect(reloaded.manualOnlyForAll && reloaded.allowManualOnlyAfterWake)
     }
+    @Test func previousAudioOutputRestorationDefaultsOffAndPersists() {
+        let defaults = makeDefaults()
+        let settings = Settings(defaults: defaults)
+        #expect(!settings.restorePreviousAudioOutput)
+        settings.restorePreviousAudioOutput = true
+        #expect(Settings(defaults: defaults).restorePreviousAudioOutput)
+    }
+
     @Test func persistsTogglesAndCombos() {
         let defaults = makeDefaults()
         let s = Settings(defaults: defaults)
