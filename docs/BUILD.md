@@ -45,12 +45,13 @@ the test runner. The separate scratch directory keeps these builds apart from re
 `BTGATE_LOGFILE` keeps simulated Bluetooth events out of the running app's diagnostic log.
 Run from an active macOS desktop. The pop-up tests wait for real AppKit animations
 and can fail if the display goes to sleep. `caffeinate -di` keeps the display awake
-while the tests run.
+while the tests run. Run the full suite with `--no-parallel`: its window and animation
+tests share the desktop and can interfere with one another.
 
 ```sh
 BTGATE_LOGFILE="$PWD/.build/native-tests/events.log" \
   SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk caffeinate -di swift test \
-  --build-system native --scratch-path .build/native-tests \
+  --no-parallel --build-system native --scratch-path .build/native-tests \
   -Xswiftc -F -Xswiftc /Library/Developer/CommandLineTools/Library/Developer/Frameworks \
   -Xlinker -rpath -Xlinker /Library/Developer/CommandLineTools/Library/Developer/Frameworks \
   -Xswiftc -load-plugin-library \
@@ -81,6 +82,14 @@ command above to run a single scenario:
 
 The manual checks in [VERIFY.md](../VERIFY.md) cover macOS notification delivery,
 system sleep, and physical Bluetooth behavior.
+
+### Future CI (not a release blocker)
+
+Add a macOS 26 hosted job for the build and a deterministic, display-independent test
+subset. Pin third-party actions to verified commit SHAs. Validate Swift Testing and the
+selected Xcode/SDK on the first hosted run; keep AppKit animation, real Bluetooth and
+hardware checks in their appropriate desktop or physical-device environments. Until that
+job has actually passed, continue running the documented local tests before releases.
 
 ### README icon alignment
 
@@ -117,8 +126,8 @@ and [how to test a distribution archive](https://developer.apple.com/documentati
 
 Set `VERSION` to override the marketing version. The script otherwise reads the `VERSION`
 file or `Resources/Info.plist`, in that order. Use one to three numeric components.
-Set `BUILD_NUMBER` explicitly when preparing releases that must be newer than a previous
-build. It defaults to the Git commit count in a checkout with Git history.
+Set `BUILD_NUMBER` explicitly for every release, using a number above all previous builds.
+The RC.6 preview used build 62, so the next release must use at least 63.
 
 ### Private preview
 
@@ -134,7 +143,8 @@ RELEASE_CHANNEL=self-signed RELEASE_PRERELEASE=1 \
   SIGN_IDENTITY="$(cat release-signing-fingerprint)" BUILD_NUMBER="$next_build" sh release.sh
 ```
 
-`release.sh` checks the bundle signature and both architectures. Tag the pushed commit and
+`release.sh` checks signatures, Hardened Runtime, entitlements, the SDK and both
+architectures before packaging and again in the extracted ZIP. Tag the pushed commit and
 publish the preview. Confirm that the release tag points to that commit and the uploaded ZIP's
 SHA-256 matches the local archive, then delete superseded GitHub prereleases. Keep the old Git
 tags for source history. End this workflow when preparing the first public release.
@@ -159,8 +169,10 @@ pointing to their own builds.
 ```sh
 : "${release_tag:?Set release_tag to the GitHub release tag}"
 : "${appcast_url:?Set appcast_url to the public update feed URL}"
+: "${next_build:?Set next_build above all previous builds}"
 SIGN_IDENTITY='Developer ID Application: Your Name (TEAMID)' \
 NOTARY_PROFILE='BluetoothControl-Notary' \
+BUILD_NUMBER="$next_build" \
 APPCAST_URL="$appcast_url" \
 SPARKLE_PUBLIC_KEY="$(.build/artifacts/sparkle/Sparkle/bin/generate_keys --account bluetooth-control -p)" \
 UPDATE_DOWNLOAD_URL_PREFIX="https://github.com/DzmitryTarashkevich/BluetoothControl/releases/download/$release_tag/" \
@@ -174,7 +186,8 @@ For a stable release:
    or pass its path as `PREVIOUS_APPCAST`. Use a `BUILD_NUMBER` above the latest entry.
    Set `MINIMUM_AUTOUPDATE_VERSION` to the first build number of a significant new series.
    Later releases inherit that threshold from the previous feed.
-2. Run `release.sh` as shown above. It attaches the notarization ticket to the app,
+2. Run `release.sh` as shown above. It checks the Developer ID signer, timestamps and
+   notarization log, attaches the ticket to the app, verifies the extracted archive,
    signs the final ZIP for Sparkle, and writes `dist/appcast.xml` with embedded release notes.
 3. Verify the final archive. Upload the ZIP to its versioned GitHub Release before
    publishing the generated feed on GitHub Pages at `APPCAST_URL`.

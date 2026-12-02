@@ -14,6 +14,8 @@ die() {
     exit 1
 }
 
+[ -n "${BUILD_NUMBER:-}" ] || die "BUILD_NUMBER is required; choose a number above all previous releases"
+require_build_number "$BUILD_NUMBER" BUILD_NUMBER
 RELEASE_CHANNEL="${RELEASE_CHANNEL:-developer-id}"
 case "$RELEASE_CHANNEL" in
     self-signed)
@@ -36,16 +38,20 @@ case "$RELEASE_CHANNEL" in
     *) die "unknown RELEASE_CHANNEL: $RELEASE_CHANNEL" ;;
 esac
 
-if ! security find-identity -v -p codesigning |
+matching_identities="$(security find-identity -v -p codesigning |
     awk -v identity="$SIGN_IDENTITY" -v channel="$RELEASE_CHANNEL" \
-        'index($0, identity) && (channel != "developer-id" || /"Developer ID Application: /) { found = 1 } END { exit !found }'; then
-    die "signing identity not found or not trusted for code signing: $SIGN_IDENTITY"
-fi
+        'index($0, identity) && (channel != "developer-id" || /"Developer ID Application: /) { print $2 }')"
+[ -n "$matching_identities" ] || die "signing identity not found or not trusted for code signing: $SIGN_IDENTITY"
+[ "$(printf '%s\n' "$matching_identities" | wc -l | tr -d ' ')" -eq 1 ] || die "SIGN_IDENTITY matches more than one certificate; use its fingerprint"
+signer_fingerprint="$matching_identities"
 
 VERSION="$(sh ./scripts/release-version.sh)"
 
-BUILD_NUMBER="${BUILD_NUMBER:-$(git rev-list --count HEAD 2>/dev/null || date -u +%Y%m%d%H%M%S)}"
-require_build_number "$BUILD_NUMBER" BUILD_NUMBER
+release_sdk="${SDKROOT:-}"
+if [ -z "$release_sdk" ] && [ -d /Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk ]; then
+    release_sdk=/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk
+fi
+expected_sdk="$(xcrun --sdk "${release_sdk:-macosx}" --show-sdk-version)"
 APP_NAME="Bluetooth Control"
 APP_PATH=".build/$APP_NAME.app"
 DIST_DIR="dist"
@@ -81,13 +87,7 @@ BUILD_NUMBER="$BUILD_NUMBER" \
 SWIFT_BUILD_ARGS="--arch arm64 --arch x86_64" \
 sh ./build.sh
 
-codesign --verify --deep --strict --verbose=2 "$APP_PATH"
-codesign -dvv "$APP_PATH" 2>&1
-for binary in "$APP_PATH/Contents/MacOS/BluetoothControl" "$APP_PATH/Contents/MacOS/BatteryProbe"; do
-    for arch in arm64 x86_64; do
-        lipo "$binary" -verify_arch "$arch"
-    done
-done
+sh ./scripts/verify-release-bundle.sh "$APP_PATH" "$RELEASE_CHANNEL" "$expected_sdk" "$signer_fingerprint"
 
 if [ "$RELEASE_CHANNEL" = developer-id ] && [ "$RELEASE_PRERELEASE" = 0 ]; then
     prepare_stable_appcast
@@ -101,29 +101,36 @@ echo ">> creating release archive"
 ditto -c -k --keepParent "$APP_PATH" "$WORK_ZIP"
 
 if [ "$RELEASE_CHANNEL" = developer-id ]; then
+    ditto -x -k "$WORK_ZIP" "$WORK_DIR/submitted"
+    sh ./scripts/verify-release-bundle.sh "$WORK_DIR/submitted/$APP_NAME.app" "$RELEASE_CHANNEL" "$expected_sdk" "$signer_fingerprint"
     echo ">> submitting for notarization"
     xcrun notarytool submit "$WORK_ZIP" --keychain-profile "$NOTARY_PROFILE" --wait \
         --output-format json > "$WORK_DIR/submission.json" ||
         [ -s "$WORK_DIR/submission.json" ] || die "notarization submission failed"
     submission_id="$(plutil -extract id raw -o - "$WORK_DIR/submission.json")" ||
         die "notarization did not return a submission ID"
-    xcrun notarytool log "$submission_id" --keychain-profile "$NOTARY_PROFILE"
+    xcrun notarytool log "$submission_id" --keychain-profile "$NOTARY_PROFILE" "$WORK_DIR/notary-log.json"
+    cat "$WORK_DIR/notary-log.json"
     [ "$(plutil -extract status raw -o - "$WORK_DIR/submission.json")" = Accepted ] ||
         die "Apple did not accept notarization submission $submission_id"
+    python3 ./scripts/verify-notary-log.py "$WORK_DIR/notary-log.json" "$submission_id"
 
     echo ">> stapling notarization ticket"
     xcrun stapler staple "$APP_PATH"
     rm "$WORK_ZIP"
     ditto -c -k --keepParent "$APP_PATH" "$WORK_ZIP"
-    ditto -x -k "$WORK_ZIP" "$WORK_DIR/extracted"
+else
+    echo ">> self-signed release: not notarized; Gatekeeper approval is required"
+fi
+
+ditto -x -k "$WORK_ZIP" "$WORK_DIR/extracted"
+sh ./scripts/verify-release-bundle.sh "$WORK_DIR/extracted/$APP_NAME.app" "$RELEASE_CHANNEL" "$expected_sdk" "$signer_fingerprint"
+if [ "$RELEASE_CHANNEL" = developer-id ]; then
     xcrun stapler validate "$WORK_DIR/extracted/$APP_NAME.app"
     syspolicy_check distribution "$WORK_DIR/extracted/$APP_NAME.app"
-
     if [ "$RELEASE_PRERELEASE" = 0 ]; then
         generate_stable_appcast "$WORK_ZIP"
     fi
-else
-    echo ">> self-signed release: not notarized; Gatekeeper approval is required"
 fi
 
 mkdir -p "$DIST_DIR"
