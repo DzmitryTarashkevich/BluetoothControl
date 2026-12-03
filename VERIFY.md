@@ -148,7 +148,8 @@ checks enabled, automatic installation off, and no setup prompt on launch.
 5. Inspect the actual final release ZIP and extracted app. Verify that Bluetooth Control,
    BatteryProbe, and Sparkle's nested code have valid signatures from the expected signer,
    arm64 and x86_64 slices, Hardened Runtime, the expected SDK and entitlements, and no
-   `get-task-allow` entitlement. For Developer ID, additionally verify secure timestamps,
+   `get-task-allow` entitlement. The release script also rejects home-directory paths in
+   the Bluetooth Control and BatteryProbe executables. For Developer ID, verify secure timestamps,
    Apple acceptance, the notary log, the stapled ticket and `syspolicy_check distribution`.
 6. For the first Developer ID release and after changes to signing or packaging, download
    the final ZIP through a browser on a clean test Mac or VM and verify first launch under

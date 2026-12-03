@@ -63,6 +63,10 @@ rm -rf "$STAGE"
 mkdir -p "$STAGE/Contents/MacOS" "$STAGE/Contents/Resources"
 cp "$BIN" "$STAGE/Contents/MacOS/$BIN_NAME"
 cp "$(dirname "$BIN")/BatteryProbe" "$STAGE/Contents/MacOS/BatteryProbe"
+if [ "${STRIP_RELEASE_DEBUG:-0}" = 1 ]; then
+    # SwiftPM linker debug records contain absolute paths from the build machine.
+    /usr/bin/strip -S "$STAGE/Contents/MacOS/$BIN_NAME" "$STAGE/Contents/MacOS/BatteryProbe"
+fi
 cp Resources/Info.plist "$STAGE/Contents/Info.plist"
 mkdir -p "$STAGE/Contents/Frameworks"
 SPARKLE="$STAGE/Contents/Frameworks/Sparkle.framework"

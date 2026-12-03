@@ -78,6 +78,9 @@ check_component "$version/XPCServices/Installer.xpc"
 check_component "$sparkle"
 
 for binary in "$main" "$helper"; do
+    if LC_ALL=C /usr/bin/strings < "$binary" | LC_ALL=C grep -E '/(Users|home)/[^/[:space:]]+/' >/dev/null; then
+        die "local home-directory paths are embedded in ${binary##*/}"
+    fi
     for arch in arm64 x86_64; do
         lipo "$binary" -verify_arch "$arch" || die "missing $arch architecture: $binary"
         build_info=$(vtool -arch "$arch" -show-build "$binary") || die "cannot inspect SDK: $binary ($arch)"
