@@ -17,6 +17,7 @@ Resources/AppIcon.iconset/
 # Local agent settings and rollback copies.
 /.claude/
 /.codex/
+/.codex-*/
 /.task-refactor-backup/
 
 # Local credentials and exported signing identities.
