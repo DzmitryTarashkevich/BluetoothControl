@@ -161,11 +161,21 @@ for recovery. Preview builds have no update feed and require manual replacement.
 
 ### Public releases
 
-Keep an encrypted backup of the Sparkle EdDSA signing key. For a release, supply a protected
-temporary copy as `SPARKLE_PRIVATE_KEY_FILE`; the script derives and checks its public
-key. Remove the temporary copy after the release. Use the same key and feed address across
-releases. Losing this key can prevent existing self-signed installations from receiving
-trusted updates.
+Sparkle signs releases using the `bluetooth-control` account in the release Mac's
+login keychain. Keep an encrypted backup of the private key and use the same key and
+feed address across releases so existing installations can verify updates.
+
+A development build on another Mac needs no release keys. On a new release Mac,
+run `NO_INSTALL=1 sh build.sh` to fetch Sparkle's tools. Restore the backup once with
+Sparkle's `generate_keys --account bluetooth-control -f PRIVATE_KEY_FILE` and confirm that
+`generate_keys --account bluetooth-control -p` matches `SUPublicEDKey` in the current
+published app's `Contents/Info.plist`. When restoring from a password manager, the
+pinned tool also accepts `/dev/stdin` as the import path. Feed it from a hidden
+prompt to keep the key out of shell history and files.
+See [Sparkle's key setup guide](https://sparkle-project.org/documentation/#3-segue-for-security-concerns).
+
+Back up the app's code signing identity separately. To distribute from a new Mac, also
+restore the release certificate and its private key.
 
 For Developer ID releases, activate Apple Developer Program membership, issue a Developer
 ID Application certificate, and store notarization credentials:
@@ -185,13 +195,13 @@ pointing to their own builds.
 : "${release_tag:?Set release_tag to the GitHub release tag}"
 : "${appcast_url:?Set appcast_url to the public update feed URL}"
 : "${next_build:?Set next_build to 1 for the first public release, or above the latest public build}"
-: "${sparkle_key_file:?Set sparkle_key_file to the protected temporary key file}"
+sparkle_bin=.build/artifacts/sparkle/Sparkle/bin
+sparkle_public_key="$("$sparkle_bin/generate_keys" --account bluetooth-control -p)" || exit 1
 RELEASE_CHANNEL=self-signed \
 SIGN_IDENTITY="$(cat release-signing-fingerprint)" \
 BUILD_NUMBER="$next_build" \
 APPCAST_URL="$appcast_url" \
-SPARKLE_PRIVATE_KEY_FILE="$sparkle_key_file" \
-SPARKLE_PUBLIC_KEY="$(swift scripts/sparkle-public-key.swift "$sparkle_key_file")" \
+SPARKLE_PUBLIC_KEY="$sparkle_public_key" \
 UPDATE_DOWNLOAD_URL_PREFIX="https://github.com/DzmitryTarashkevich/BluetoothControl/releases/download/$release_tag/" \
 RELEASE_NOTES='/path/to/release-notes.md' \
 sh release.sh
@@ -211,6 +221,10 @@ For any public release, including a GitHub prerelease:
    publishing the generated feed on GitHub Pages at `APPCAST_URL`. Mark self-signed
    releases as prereleases on GitHub; they still belong in the public update feed.
 4. Confirm that the published feed offers the release and its archive downloads correctly.
+
+Use a new version and build number when changing a published archive. When withdrawing
+a release, publish the signed feed without the old entry before deleting the old asset.
+To also remove the withdrawn version from GitHub's Tags page, delete its remote Git tag.
 
 Before switching existing users from self-signed to Developer ID, test that exact upgrade
 with the same Sparkle key and feed; do not assume the signing transition succeeds.
