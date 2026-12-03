@@ -104,8 +104,8 @@ sign_app Resources/BluetoothControl.entitlements
 app_signature="$(codesign -dvv "$STAGE" 2>&1)"
 if printf '%s\n' "$app_signature" | grep -Fxq 'TeamIdentifier=not set'; then
     [ "${REQUIRE_LIBRARY_VALIDATION:-0}" = 0 ] ||
-        sparkle_error "public builds require a signing identity with an Apple Team ID"
-    # The private and ad-hoc identities have no Apple Team ID. Library validation
+        sparkle_error "this build requires a signing identity with an Apple Team ID"
+    # Self-signed and ad-hoc identities have no Apple Team ID. Library validation
     # would reject the bundled Sparkle dylib even when both signatures match.
     local_signing="$(mktemp -d "$PWD/.build/local-signing.XXXXXX")"
     trap 'rm -rf "$local_signing"' EXIT

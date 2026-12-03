@@ -2,8 +2,8 @@
 # Create a universal distribution archive. Self-signed releases are not notarized.
 #
 # For self-signed releases set RELEASE_CHANNEL=self-signed and SIGN_IDENTITY
-# to the fingerprint in release-signing-fingerprint. Developer ID releases
-# also require NOTARY_PROFILE, APPCAST_URL and SPARKLE_PUBLIC_KEY.
+# to the fingerprint in release-signing-fingerprint. Public releases require
+# APPCAST_URL and SPARKLE_PUBLIC_KEY; Developer ID also requires NOTARY_PROFILE.
 set -eu
 
 cd "$(dirname "$0")"
@@ -17,6 +17,9 @@ die() {
 [ -n "${BUILD_NUMBER:-}" ] || die "BUILD_NUMBER is required; choose a positive build number"
 require_build_number "$BUILD_NUMBER" BUILD_NUMBER
 RELEASE_CHANNEL="${RELEASE_CHANNEL:-developer-id}"
+[ -z "${RELEASE_PRERELEASE+x}" ] || die "RELEASE_PRERELEASE is no longer supported; use RELEASE_PRIVATE_PREVIEW=1 for a private feedless preview"
+RELEASE_PRIVATE_PREVIEW="${RELEASE_PRIVATE_PREVIEW:-0}"
+case "$RELEASE_PRIVATE_PREVIEW" in 0|1) ;; *) die "RELEASE_PRIVATE_PREVIEW must be 0 or 1" ;; esac
 case "$RELEASE_CHANNEL" in
     self-signed)
         [ -n "${SIGN_IDENTITY:-}" ] && [ "$SIGN_IDENTITY" != "-" ] || die "self-signed release requires a persistent signing identity"
@@ -25,6 +28,7 @@ case "$RELEASE_CHANNEL" in
         [ "$SIGN_IDENTITY" = "$expected_identity" ] || die "SIGN_IDENTITY does not match the pinned release fingerprint"
         [ "${#expected_identity}" -eq 40 ] || die "invalid release fingerprint"
         case "$expected_identity" in *[!0-9A-F]*) die "invalid release fingerprint" ;; esac
+        if [ "$RELEASE_PRIVATE_PREVIEW" = 0 ]; then validate_sparkle_config; fi
         SIGN_TIMESTAMP=--timestamp=none
         REQUIRE_LIBRARY_VALIDATION=0
         ;;
@@ -58,11 +62,9 @@ DIST_DIR="dist"
 ZIP_PATH="$DIST_DIR/BluetoothControl-$VERSION.zip"
 [ ! -e "$ZIP_PATH" ] || die "release archive already exists: $ZIP_PATH"
 
-RELEASE_PRERELEASE="${RELEASE_PRERELEASE:-0}"
-case "$RELEASE_PRERELEASE" in 0|1) ;; *) die "RELEASE_PRERELEASE must be 0 or 1" ;; esac
-if [ "$RELEASE_CHANNEL" = developer-id ] && [ "$RELEASE_PRERELEASE" = 0 ]; then
+if [ "$RELEASE_PRIVATE_PREVIEW" = 0 ]; then
     require_https "${UPDATE_DOWNLOAD_URL_PREFIX:-}" UPDATE_DOWNLOAD_URL_PREFIX
-    [ -f "${RELEASE_NOTES:-}" ] || die "RELEASE_NOTES must name the stable release notes file"
+    [ -f "${RELEASE_NOTES:-}" ] || die "RELEASE_NOTES must name the public release notes file"
     case "$RELEASE_NOTES" in *.md|*.html|*.txt) ;; *) die "RELEASE_NOTES must be .md, .html or .txt" ;; esac
     PREVIOUS_APPCAST="${PREVIOUS_APPCAST:-}"
     if [ -z "$PREVIOUS_APPCAST" ] && [ -f "$DIST_DIR/appcast.xml" ]; then
@@ -89,8 +91,8 @@ sh ./build.sh
 
 sh ./scripts/verify-release-bundle.sh "$APP_PATH" "$RELEASE_CHANNEL" "$expected_sdk" "$signer_fingerprint"
 
-if [ "$RELEASE_CHANNEL" = developer-id ] && [ "$RELEASE_PRERELEASE" = 0 ]; then
-    prepare_stable_appcast
+if [ "$RELEASE_PRIVATE_PREVIEW" = 0 ]; then
+    prepare_public_appcast
 fi
 
 WORK_DIR="$(mktemp -d "$PWD/.build/updater-release.XXXXXX")"
@@ -128,9 +130,9 @@ sh ./scripts/verify-release-bundle.sh "$WORK_DIR/extracted/$APP_NAME.app" "$RELE
 if [ "$RELEASE_CHANNEL" = developer-id ]; then
     xcrun stapler validate "$WORK_DIR/extracted/$APP_NAME.app"
     syspolicy_check distribution "$WORK_DIR/extracted/$APP_NAME.app"
-    if [ "$RELEASE_PRERELEASE" = 0 ]; then
-        generate_stable_appcast "$WORK_ZIP"
-    fi
+fi
+if [ "$RELEASE_PRIVATE_PREVIEW" = 0 ]; then
+    generate_public_appcast "$WORK_ZIP"
 fi
 
 mkdir -p "$DIST_DIR"
@@ -138,7 +140,7 @@ mv -n "$WORK_ZIP" "$ZIP_PATH"
 [ ! -e "$WORK_ZIP" ] || die "release archive already exists: $ZIP_PATH"
 if [ -f "$WORK_DIR/appcast.xml" ]; then
     mv "$WORK_DIR/appcast.xml" "$DIST_DIR/appcast.xml"
-    echo ">> signed stable feed: $DIST_DIR/appcast.xml"
+    echo ">> signed public feed: $DIST_DIR/appcast.xml"
 fi
 echo ">> release archive: $ZIP_PATH"
 shasum -a 256 "$ZIP_PATH"

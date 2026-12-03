@@ -140,18 +140,19 @@ checks enabled, automatic installation off, and no setup prompt on launch.
    display, and launch at login survive the replacement.
 3. Set `MINIMUM_AUTOUPDATE_VERSION` to the first build of a significant new series and
    publish that update to the test feed. With automatic installation on, confirm the
-   standard dialog asks for approval. Confirm a prerelease is not offered and a modified
-   ZIP cannot install.
-4. Before calling a public rollout ready, inspect the published stable appcast and confirm
-   it points to the intended stable version and its versioned Mac ZIP. Download the ZIP
+   standard dialog asks for approval. Confirm a private test build is not offered by the
+   public feed and a modified ZIP cannot install.
+4. Before calling a public rollout ready, inspect the published appcast and confirm
+   it points to the intended public version and its versioned Mac ZIP. Download the ZIP
    from the release and verify its SHA-256 against the checksum produced for that build.
 5. Inspect the actual final release ZIP and extracted app. Verify that Bluetooth Control,
-   BatteryProbe, and Sparkle's nested code have valid signatures, the expected Developer ID
-   signer and secure timestamps, arm64 and x86_64 slices, Hardened Runtime, the expected
-   SDK and entitlements, and no `get-task-allow` entitlement. Confirm Apple accepted the
-   notarization, inspect the notary log for warnings, verify the stapled ticket, and run
-   `syspolicy_check distribution` on the extracted app.
+   BatteryProbe, and Sparkle's nested code have valid signatures from the expected signer,
+   arm64 and x86_64 slices, Hardened Runtime, the expected SDK and entitlements, and no
+   `get-task-allow` entitlement. For Developer ID, additionally verify secure timestamps,
+   Apple acceptance, the notary log, the stapled ticket and `syspolicy_check distribution`.
 6. For the first Developer ID release and after changes to signing or packaging, download
    the final ZIP through a browser on a clean test Mac or VM and verify first launch under
    standard Gatekeeper settings without **Open Anyway**. If replacing a self-signed build,
    also verify the upgrade and Bluetooth permission behavior on a test installation.
+   For a self-signed public release, verify first launch with standard Gatekeeper settings
+   and document the **Open Anyway** approval required by that Mac.

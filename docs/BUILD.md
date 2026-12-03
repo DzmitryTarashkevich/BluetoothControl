@@ -28,8 +28,8 @@ To keep the same signing identity across builds, find an existing identity with
 backup. `SIGN_IDENTITY` overrides the file. Use `SIGN_IDENTITY=-` for ad-hoc signing.
 Changing identities may require granting Bluetooth access again.
 
-A self-signed identity works for local builds and private test archives. Without an Apple
-Team ID, the build disables library validation so it can load the bundled Sparkle framework.
+A self-signed identity works for local and distributed builds. Without an Apple Team ID,
+the build disables library validation so it can load the bundled Sparkle framework.
 Developer ID releases keep library validation enabled.
 
 ## Test and verify
@@ -117,8 +117,10 @@ To check or correct just this horizontal alignment, run the same script with
 ## Release
 
 Each released version has a GitHub Release with a universal Mac app ZIP, release notes,
-and a SHA-256 checksum. Intermediate versions can be marked as prereleases. Public builds
-require Developer ID Application signing and Apple notarization. `release.sh` stages the
+and a SHA-256 checksum. Until Developer ID is available, publish self-signed builds as
+GitHub prereleases, starting with 0.1.0. They are not notarized and macOS may require
+**Open Anyway** on first launch.
+Developer ID builds are notarized and use Apple's distribution trust. `release.sh` stages the
 ZIP in `dist/` and prints its checksum. See [release verification](../VERIFY.md#sparkle-release-verification)
 for checks on the final archive and the first download on a clean Mac or VM.
 Apple documents the [notarization requirements](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)
@@ -126,9 +128,13 @@ and [how to test a distribution archive](https://developer.apple.com/documentati
 
 Set `VERSION` to override the marketing version. The script otherwise reads the `VERSION`
 file or `Resources/Info.plist`, in that order. Use one to three numeric components.
-Set `BUILD_NUMBER` explicitly for every release. Private previews and the first public
-release are separate series: start the public 1.0 release with build 1, then increase the
-build number above the previous public stable feed entry for each subsequent release.
+Set `BUILD_NUMBER` explicitly for every release. Private previews and public releases are
+separate series: start the public 0.1.0 prerelease with build 1, then increase the build
+number above the previous public feed entry for every subsequent public release, including
+the eventual 1.0.0 release.
+The README links to GitHub's prerelease list so the newest prerelease appears first without
+changing the link for every version. When the first stable release is published, switch the
+README links to `/releases/latest`.
 
 ### Private preview
 
@@ -140,7 +146,7 @@ signing identity for the self-signed channel and keep the ZIP and SHA-256 file w
 
 ```sh
 : "${next_build:?Set next_build above the build number of the preceding preview}"
-RELEASE_CHANNEL=self-signed RELEASE_PRERELEASE=1 \
+RELEASE_CHANNEL=self-signed RELEASE_PRIVATE_PREVIEW=1 \
   SIGN_IDENTITY="$(cat release-signing-fingerprint)" BUILD_NUMBER="$next_build" sh release.sh
 ```
 
@@ -150,21 +156,26 @@ publish the preview. Confirm that the release tag points to that commit and the 
 SHA-256 matches the local archive, then delete superseded GitHub prereleases. Keep the old Git
 tags for source history. End this workflow when preparing the first public release.
 Before making the repository public, remove the private preview releases and their RC
-tags from GitHub; the first public release is 1.0, build 1. Keep required local history
+tags from GitHub; the first public prerelease is 0.1.0, build 1. Keep required local history
 for recovery. Preview builds have no update feed and require manual replacement.
 
 ### Public releases
 
-For a public release, activate Apple Developer Program membership and issue a
-Developer ID Application certificate. Create a separate Sparkle EdDSA key before the
-first release. After `swift package resolve`, use the Sparkle tools bundled with the
-pinned SwiftPM dependency. Run `generate_keys --account bluetooth-control` from
-`.build/artifacts/sparkle/Sparkle/bin/`, and back up that key separately from Developer ID.
-Use the same account, public key, and feed address across releases.
+Keep an encrypted backup of the Sparkle EdDSA signing key. For a release, supply a protected
+temporary copy as `SPARKLE_PRIVATE_KEY_FILE`; the script derives and checks its public
+key. Remove the temporary copy after the release. Use the same key and feed address across
+releases. Losing this key can prevent existing self-signed installations from receiving
+trusted updates.
+
+For Developer ID releases, activate Apple Developer Program membership, issue a Developer
+ID Application certificate, and store notarization credentials:
 
 ```sh
-xcrun notarytool store-credentials "BluetoothControl-Notary" # One-time setup
+xcrun notarytool store-credentials "BluetoothControl-Notary"
 ```
+
+The self-signed channel uses the pinned identity in `release-signing-fingerprint` and
+does not submit to Apple.
 
 Set `release_tag` to the tag for this release and `appcast_url` to the permanent HTTPS
 feed URL. Use the versioned GitHub asset URL for the ZIP so older feed entries keep
@@ -173,31 +184,36 @@ pointing to their own builds.
 ```sh
 : "${release_tag:?Set release_tag to the GitHub release tag}"
 : "${appcast_url:?Set appcast_url to the public update feed URL}"
-: "${next_build:?Set next_build to 1 for the first public release, or above the latest stable build}"
-SIGN_IDENTITY='Developer ID Application: Your Name (TEAMID)' \
-NOTARY_PROFILE='BluetoothControl-Notary' \
+: "${next_build:?Set next_build to 1 for the first public release, or above the latest public build}"
+: "${sparkle_key_file:?Set sparkle_key_file to the protected temporary key file}"
+RELEASE_CHANNEL=self-signed \
+SIGN_IDENTITY="$(cat release-signing-fingerprint)" \
 BUILD_NUMBER="$next_build" \
 APPCAST_URL="$appcast_url" \
-SPARKLE_PUBLIC_KEY="$(.build/artifacts/sparkle/Sparkle/bin/generate_keys --account bluetooth-control -p)" \
+SPARKLE_PRIVATE_KEY_FILE="$sparkle_key_file" \
+SPARKLE_PUBLIC_KEY="$(swift scripts/sparkle-public-key.swift "$sparkle_key_file")" \
 UPDATE_DOWNLOAD_URL_PREFIX="https://github.com/DzmitryTarashkevich/BluetoothControl/releases/download/$release_tag/" \
 RELEASE_NOTES='/path/to/release-notes.md' \
 sh release.sh
 ```
 
-For a stable release:
+For any public release, including a GitHub prerelease:
 
 1. For releases after the first, save the current published feed in `dist/appcast.xml`
    or pass its path as `PREVIOUS_APPCAST`. Use a `BUILD_NUMBER` above the latest entry.
    Set `MINIMUM_AUTOUPDATE_VERSION` to the first build number of a significant new series.
    Later releases inherit that threshold from the previous feed.
-2. Run `release.sh` as shown above. It checks the Developer ID signer, timestamps and
-   notarization log, attaches the ticket to the app, verifies the extracted archive,
-   signs the final ZIP for Sparkle, and writes `dist/appcast.xml` with embedded release notes.
+2. Run `release.sh` as shown above. It verifies the extracted archive, signs the final ZIP
+   for Sparkle, and writes `dist/appcast.xml` with embedded release notes. For Developer ID,
+   set `RELEASE_CHANNEL=developer-id`, the Developer ID `SIGN_IDENTITY` and `NOTARY_PROFILE`;
+   the script also checks timestamps and the notary log and attaches the ticket.
 3. Verify the final archive. Upload the ZIP to its versioned GitHub Release before
-   publishing the generated feed on GitHub Pages at `APPCAST_URL`.
+   publishing the generated feed on GitHub Pages at `APPCAST_URL`. Mark self-signed
+   releases as prereleases on GitHub; they still belong in the public update feed.
 4. Confirm that the published feed offers the release and its archive downloads correctly.
 
-For a notarized prerelease, set `RELEASE_PRERELEASE=1`. This keeps the build out of the stable feed.
+Before switching existing users from self-signed to Developer ID, test that exact upgrade
+with the same Sparkle key and feed; do not assume the signing transition succeeds.
 
 ## Troubleshoot with logs
 

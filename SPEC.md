@@ -236,6 +236,8 @@ memory. It neither records audio nor changes the microphone or sound effects dev
 
 ## First launch and permissions
 
+When a release is self-signed and not notarized, macOS may require explicit approval in
+**System Settings → Privacy & Security** before its first launch.
 On first launch macOS asks for Bluetooth permission — **allow it** (otherwise the device list
 is empty; the panel then shows an **Open Privacy Settings** button and the tray icon gets a
 `!` badge). Both left- and right-click open the same panel. Its footer contains **Quit** and
@@ -255,7 +257,8 @@ the switch. An unsuccessful attempt to change registration reports the actual er
 
 ## Updates
 
-Release builds check for stable updates daily in the background. General → Updates lets
+Public builds check for updates daily in the background, including public prereleases
+while the app is distributed as a prerelease. General → Updates lets
 you turn checks off or choose **Check for Updates…** at any time. There is no updater setup
 prompt. When a compatible release is available, Sparkle shows its release notes and lets
 you install, defer, or skip it.
