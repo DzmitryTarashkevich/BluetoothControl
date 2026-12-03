@@ -1,0 +1,29 @@
+<?xml version="1.0" standalone="yes"?><!-- sparkle-sign-warning:
+IMPORTANT: This file was signed by Sparkle. Any modifications to this file requires re-signing this file with generate_appcast or sign_update! The signed signature will be embedded at the end of this file.
+--><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+    <channel>
+        <title>Bluetooth Control</title>
+        <item>
+            <title>0.1.0</title>
+            <pubDate>Thu, 03 Dec 2026 11:18:58 +0100</pubDate>
+            <sparkle:version>1</sparkle:version>
+            <sparkle:shortVersionString>0.1.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[## Bluetooth Control 0.1.0
+
+Control paired Bluetooth devices from the menu bar, block unwanted auto-connections,
+use keyboard shortcuts, and choose what happens after sleep.
+
+### First launch
+
+This release is signed with a personal certificate and is not notarized by Apple.
+If macOS blocks the app, open **System Settings → Privacy & Security**, scroll to
+**Security**, and click **Open Anyway**. Then allow Bluetooth access when prompted.
+]]></description>
+            <enclosure url="https://github.com/DzmitryTarashkevich/BluetoothControl/releases/download/v0.1.0/BluetoothControl-0.1.0.zip" length="3612221" type="application/octet-stream" sparkle:edSignature="M6Eg/zDkpE3PTSaLu0uW1IHo7T3QhoR5gIYB6H8MbatNxuJ0CBjAhML3CQlU4f62EUt0Dn1MIFlmYT5bfxRQBQ=="></enclosure>
+        </item>
+    </channel>
+</rss><!-- sparkle-signatures:
+edSignature: jbNtwQOn0B9+Jq/Pc4t8i1ik3aRCXpvN2llx7thFrHjdzQiUlkbb2E+0LpduJZU+HSTZg3eUerD2aYLTNTJvCg==
+length: 1598
+-->
