@@ -14,7 +14,7 @@ die() {
     exit 1
 }
 
-[ -n "${BUILD_NUMBER:-}" ] || die "BUILD_NUMBER is required; choose a number above all previous releases"
+[ -n "${BUILD_NUMBER:-}" ] || die "BUILD_NUMBER is required; choose a positive build number"
 require_build_number "$BUILD_NUMBER" BUILD_NUMBER
 RELEASE_CHANNEL="${RELEASE_CHANNEL:-developer-id}"
 case "$RELEASE_CHANNEL" in

@@ -126,8 +126,9 @@ and [how to test a distribution archive](https://developer.apple.com/documentati
 
 Set `VERSION` to override the marketing version. The script otherwise reads the `VERSION`
 file or `Resources/Info.plist`, in that order. Use one to three numeric components.
-Set `BUILD_NUMBER` explicitly for every release, using a number above all previous builds.
-The RC.6 preview used build 62, so the next release must use at least 63.
+Set `BUILD_NUMBER` explicitly for every release. Private previews and the first public
+release are separate series: start the public 1.0 release with build 1, then increase the
+build number above the previous public stable feed entry for each subsequent release.
 
 ### Private preview
 
@@ -148,6 +149,9 @@ architectures before packaging and again in the extracted ZIP. Tag the pushed co
 publish the preview. Confirm that the release tag points to that commit and the uploaded ZIP's
 SHA-256 matches the local archive, then delete superseded GitHub prereleases. Keep the old Git
 tags for source history. End this workflow when preparing the first public release.
+Before making the repository public, remove the private preview releases and their RC
+tags from GitHub; the first public release is 1.0, build 1. Keep required local history
+for recovery. Preview builds have no update feed and require manual replacement.
 
 ### Public releases
 
@@ -169,7 +173,7 @@ pointing to their own builds.
 ```sh
 : "${release_tag:?Set release_tag to the GitHub release tag}"
 : "${appcast_url:?Set appcast_url to the public update feed URL}"
-: "${next_build:?Set next_build above all previous builds}"
+: "${next_build:?Set next_build to 1 for the first public release, or above the latest stable build}"
 SIGN_IDENTITY='Developer ID Application: Your Name (TEAMID)' \
 NOTARY_PROFILE='BluetoothControl-Notary' \
 BUILD_NUMBER="$next_build" \
