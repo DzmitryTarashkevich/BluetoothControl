@@ -21,12 +21,17 @@ and restores the previous app if installation verification fails. Keep the recov
 
 ### Local signing and Bluetooth permission
 
-The default is ad-hoc signing, which may prompt for Bluetooth access again after a rebuild.
-To keep the same signing identity across builds, find an existing identity with
-`security find-identity -v -p codesigning` and save its SHA-1 fingerprint in the ignored
-`.signing-identity` file. Keep the identity and private key in the keychain, with a secure
-backup. `SIGN_IDENTITY` overrides the file. Use `SIGN_IDENTITY=-` for ad-hoc signing.
-Changing identities may require granting Bluetooth access again.
+Use the same Developer ID Application identity for local builds and public releases.
+Find its SHA-1 fingerprint with `security find-identity -v -p codesigning` and save it
+in the ignored `.signing-identity` file. Keep the certificate and private key in the
+login keychain, with a password-protected `.p12` backup. When restoring on another Mac,
+import the `.p12` into the login keychain. If **Developer ID - G2** is missing, import
+[Apple's `DeveloperIDG2CA.cer`](https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer)
+into the same keychain with the default trust settings. Confirm the restored identity
+appears in `security find-identity -v -p codesigning`.
+`SIGN_IDENTITY` overrides the file. Without an identity the script uses ad-hoc signing,
+which may prompt for Bluetooth access again after a rebuild. A change of signing identity
+may also require granting Bluetooth access again.
 
 A self-signed identity works for local and distributed builds. Without an Apple Team ID,
 the build disables library validation so it can load the bundled Sparkle framework.
@@ -177,8 +182,8 @@ See [Sparkle's key setup guide](https://sparkle-project.org/documentation/#3-seg
 Back up the app's code signing identity separately. To distribute from a new Mac, also
 restore the release certificate and its private key.
 
-For Developer ID releases, activate Apple Developer Program membership, issue a Developer
-ID Application certificate, and store notarization credentials:
+For Developer ID releases, use the identity in `.signing-identity` and store notarization
+credentials on the release Mac:
 
 ```sh
 xcrun notarytool store-credentials "BluetoothControl-Notary"
@@ -190,6 +195,8 @@ does not submit to Apple.
 Set `release_tag` to the tag for this release and `appcast_url` to the permanent HTTPS
 feed URL. Use the versioned GitHub asset URL for the ZIP so older feed entries keep
 pointing to their own builds.
+Check the latest published GitHub Release and appcast before choosing the version and
+build number.
 
 ```sh
 : "${release_tag:?Set release_tag to the GitHub release tag}"
@@ -197,8 +204,9 @@ pointing to their own builds.
 : "${next_build:?Set next_build to 1 for the first public release, or above the latest public build}"
 sparkle_bin=.build/artifacts/sparkle/Sparkle/bin
 sparkle_public_key="$("$sparkle_bin/generate_keys" --account bluetooth-control -p)" || exit 1
-RELEASE_CHANNEL=self-signed \
-SIGN_IDENTITY="$(cat release-signing-fingerprint)" \
+RELEASE_CHANNEL=developer-id \
+SIGN_IDENTITY="$(cat .signing-identity)" \
+NOTARY_PROFILE=BluetoothControl-Notary \
 BUILD_NUMBER="$next_build" \
 APPCAST_URL="$appcast_url" \
 SPARKLE_PUBLIC_KEY="$sparkle_public_key" \
