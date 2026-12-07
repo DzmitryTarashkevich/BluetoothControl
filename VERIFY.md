@@ -152,8 +152,11 @@ checks enabled, automatic installation off, and no setup prompt on launch.
    the Bluetooth Control and BatteryProbe executables. For Developer ID, verify secure timestamps,
    Apple acceptance, the notary log, the stapled ticket and `syspolicy_check distribution`.
 6. For the first Developer ID release and after changes to signing or packaging, download
-   the final ZIP through a browser on a clean test Mac or VM and verify first launch under
-   standard Gatekeeper settings without **Open Anyway**. If replacing a self-signed build,
-   also verify the upgrade and Bluetooth permission behavior on a test installation.
+   the final ZIP through a browser on a clean test Mac or VM. Move the app to Applications,
+   launch it normally under standard Gatekeeper settings, and verify that it opens without
+   **Open Anyway** or a file-access prompt. Record the Bluetooth permission behavior.
+   If replacing a self-signed build, verify the upgrade from an app copy under Applications.
+   Use the default log location for these checks. Sparkle and the app can trigger file-access
+   prompts when test app copies or diagnostic logs are placed in protected folders such as Documents.
    For a self-signed public release, verify first launch with standard Gatekeeper settings
    and document the **Open Anyway** approval required by that Mac.

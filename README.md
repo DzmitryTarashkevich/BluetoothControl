@@ -28,10 +28,10 @@
 
 ## Install
 
+The latest prerelease is signed with Apple Developer ID and notarized by Apple.
+
 1. Download the ZIP from the [latest prerelease](https://github.com/DzmitryTarashkevich/BluetoothControl/releases?q=prerelease%3Atrue), unzip it, and move **Bluetooth Control.app** to **Applications**.
-2. Open the app for the first time.
-   - If macOS blocks the app, open **System Settings → Privacy & Security**, scroll down to **Security**, and click **Open Anyway**. This step is temporary while we wait for Developer ID signing and notarization.
-   - Allow Bluetooth access when prompted.
+2. Open **Bluetooth Control** and allow Bluetooth access when prompted.
 3. **Optional:**
    - Enable **Settings → General →** <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-power-inline-dark.png"><img src="docs/images/readme-power-inline-light.png" width="20" height="20" align="absmiddle" alt=""></picture> **Launch at login** to start Bluetooth Control automatically.
    - To replace the standard Bluetooth menu bar icon, hold **⌘** and drag it out of the menu bar.

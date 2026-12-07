@@ -122,11 +122,10 @@ To check or correct just this horizontal alignment, run the same script with
 ## Release
 
 Each released version has a GitHub Release with a universal Mac app ZIP, release notes,
-and a SHA-256 checksum. Until Developer ID is available, publish self-signed builds as
-GitHub prereleases, starting with 0.1.0. They are not notarized and macOS may require
-**Open Anyway** on first launch.
-Developer ID builds are notarized and use Apple's distribution trust. `release.sh` stages the
-ZIP in `dist/` and prints its checksum. See [release verification](../VERIFY.md#sparkle-release-verification)
+and a SHA-256 checksum. Public releases use Developer ID and Apple notarization. The
+initial self-signed public prereleases may still require **Open Anyway** on first launch.
+`release.sh` stages the ZIP in `dist/` and prints its checksum. See
+[release verification](../VERIFY.md#sparkle-release-verification)
 for checks on the final archive and the first download on a clean Mac or VM.
 Apple documents the [notarization requirements](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)
 and [how to test a distribution archive](https://developer.apple.com/documentation/xcode/packaging-mac-software-for-distribution).
@@ -186,7 +185,7 @@ For Developer ID releases, use the identity in `.signing-identity` and store not
 credentials on the release Mac:
 
 ```sh
-xcrun notarytool store-credentials "BluetoothControl-Notary"
+xcrun notarytool store-credentials "macOS-Notary"
 ```
 
 The self-signed channel uses the pinned identity in `release-signing-fingerprint` and
@@ -206,7 +205,7 @@ sparkle_bin=.build/artifacts/sparkle/Sparkle/bin
 sparkle_public_key="$("$sparkle_bin/generate_keys" --account bluetooth-control -p)" || exit 1
 RELEASE_CHANNEL=developer-id \
 SIGN_IDENTITY="$(cat .signing-identity)" \
-NOTARY_PROFILE=BluetoothControl-Notary \
+NOTARY_PROFILE=macOS-Notary \
 BUILD_NUMBER="$next_build" \
 APPCAST_URL="$appcast_url" \
 SPARKLE_PUBLIC_KEY="$sparkle_public_key" \
@@ -225,10 +224,14 @@ For any public release, including a GitHub prerelease:
    for Sparkle, and writes `dist/appcast.xml` with embedded release notes. For Developer ID,
    set `RELEASE_CHANNEL=developer-id`, the Developer ID `SIGN_IDENTITY` and `NOTARY_PROFILE`;
    the script also checks timestamps and the notary log and attaches the ticket.
-3. Verify the final archive. Upload the ZIP to its versioned GitHub Release before
-   publishing the generated feed on GitHub Pages at `APPCAST_URL`. Mark self-signed
-   releases as prereleases on GitHub; they still belong in the public update feed.
-4. Confirm that the published feed offers the release and its archive downloads correctly.
+3. Verify the final archive. In `dist/`, run `shasum -a 256` on the ZIP and save its
+   output in a `.zip.sha256` file. Publish the release with both files and the release
+   notes. Choose **This is a pre-release** while distributing the app as a prerelease.
+   Verify that the uploaded ZIP downloads publicly and matches the checksum.
+4. Commit the generated `dist/appcast.xml` as `appcast.xml` on `gh-pages` and push the
+   branch. Verify the feed served at `APPCAST_URL` has a valid Sparkle signature,
+   offers the intended build, and points to the verified ZIP. Public prereleases are
+   included in the Sparkle feed while the app is distributed as a prerelease.
 
 Use a new version and build number when changing a published archive. When withdrawing
 a release, publish the signed feed without the old entry before deleting the old asset.
