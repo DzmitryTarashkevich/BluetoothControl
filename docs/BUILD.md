@@ -122,8 +122,7 @@ To check or correct just this horizontal alignment, run the same script with
 ## Release
 
 Each released version has a GitHub Release with a universal Mac app ZIP, release notes,
-and a SHA-256 checksum. Public releases use Developer ID and Apple notarization. The
-initial self-signed public prereleases may still require **Open Anyway** on first launch.
+and a SHA-256 checksum. Public releases use Developer ID and Apple notarization.
 `release.sh` stages the ZIP in `dist/` and prints its checksum. See
 [release verification](../VERIFY.md#sparkle-release-verification)
 for checks on the final archive and the first download on a clean Mac or VM.
@@ -132,10 +131,8 @@ and [how to test a distribution archive](https://developer.apple.com/documentati
 
 Set `VERSION` to override the marketing version. The script otherwise reads the `VERSION`
 file or `Resources/Info.plist`, in that order. Use one to three numeric components.
-Set `BUILD_NUMBER` explicitly for every release. Private previews and public releases are
-separate series: start the public 0.1.0 prerelease with build 1, then increase the build
-number above the previous public feed entry for every subsequent public release, including
-the eventual 1.0.0 release.
+Set `BUILD_NUMBER` explicitly for every release. Private previews and public releases use
+separate build number sequences.
 The README links to GitHub's prerelease list so the newest prerelease appears first without
 changing the link for every version. When the first stable release is published, switch the
 README links to `/releases/latest`.
@@ -221,17 +218,15 @@ For any public release, including a GitHub prerelease:
    Set `MINIMUM_AUTOUPDATE_VERSION` to the first build number of a significant new series.
    Later releases inherit that threshold from the previous feed.
 2. Run `release.sh` as shown above. It verifies the extracted archive, signs the final ZIP
-   for Sparkle, and writes `dist/appcast.xml` with embedded release notes. For Developer ID,
-   set `RELEASE_CHANNEL=developer-id`, the Developer ID `SIGN_IDENTITY` and `NOTARY_PROFILE`;
-   the script also checks timestamps and the notary log and attaches the ticket.
+   for Sparkle, and writes `dist/appcast.xml` with embedded release notes. It also checks
+   timestamps and the notary log and attaches the ticket.
 3. Verify the final archive. In `dist/`, run `shasum -a 256` on the ZIP and save its
    output in a `.zip.sha256` file. Publish the release with both files and the release
    notes. Choose **This is a pre-release** while distributing the app as a prerelease.
    Verify that the uploaded ZIP downloads publicly and matches the checksum.
 4. Commit the generated `dist/appcast.xml` as `appcast.xml` on `gh-pages` and push the
    branch. Verify the feed served at `APPCAST_URL` has a valid Sparkle signature,
-   offers the intended build, and points to the verified ZIP. Public prereleases are
-   included in the Sparkle feed while the app is distributed as a prerelease.
+   offers the intended build, and points to the verified ZIP.
 
 Use a new version and build number when changing a published archive. When withdrawing
 a release, publish the signed feed without the old entry before deleting the old asset.

@@ -28,8 +28,6 @@
 
 ## Install
 
-The latest prerelease is signed with Apple Developer ID and notarized by Apple.
-
 1. Download the ZIP from the [latest prerelease](https://github.com/DzmitryTarashkevich/BluetoothControl/releases?q=prerelease%3Atrue), unzip it, and move **Bluetooth Control.app** to **Applications**.
 2. Open **Bluetooth Control** and allow Bluetooth access when prompted.
 3. **Optional:**

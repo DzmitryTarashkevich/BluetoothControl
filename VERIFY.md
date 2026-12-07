@@ -156,7 +156,4 @@ checks enabled, automatic installation off, and no setup prompt on launch.
    launch it normally under standard Gatekeeper settings, and verify that it opens without
    **Open Anyway** or a file-access prompt. Record the Bluetooth permission behavior.
    If replacing a self-signed build, verify the upgrade from an app copy under Applications.
-   Use the default log location for these checks. Sparkle and the app can trigger file-access
-   prompts when test app copies or diagnostic logs are placed in protected folders such as Documents.
-   For a self-signed public release, verify first launch with standard Gatekeeper settings
-   and document the **Open Anyway** approval required by that Mac.
+   Use the default log location for these checks.

@@ -236,8 +236,6 @@ memory. It neither records audio nor changes the microphone or sound effects dev
 
 ## First launch and permissions
 
-When a release is self-signed and not notarized, macOS may require explicit approval in
-**System Settings → Privacy & Security** before its first launch.
 On first launch macOS asks for Bluetooth permission — **allow it** (otherwise the device list
 is empty; the panel then shows an **Open Privacy Settings** button and the tray icon gets a
 `!` badge). Both left- and right-click open the same panel. Its footer contains **Quit** and
