@@ -11,7 +11,7 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
             <sparkle:version>3</sparkle:version>
             <sparkle:shortVersionString>0.1.2</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <description sparkle:format="markdown"><![CDATA[Bluetooth Control is now signed with Apple Developer ID and notarized by Apple. You can open the app after moving it to Applications. macOS may ask for Bluetooth access again when upgrading from a previous prerelease.
+            <description sparkle:format="markdown"><![CDATA[Bluetooth Control is now signed with Apple Developer ID and notarized by Apple. macOS may ask for Bluetooth access again when upgrading from a previous prerelease.
 ]]></description>
             <enclosure url="https://github.com/DzmitryTarashkevich/BluetoothControl/releases/download/v0.1.2/BluetoothControl-0.1.2.zip" length="3525066" type="application/octet-stream" sparkle:edSignature="JCuxQjBpjEysw8dhj4SwPvj1FP8SP8C6zawokOz+BroQwZZ22QX/eLo8RmOXCb8O1P39KSCDysI+YHs5JOgoBA=="/>
         </item>
@@ -36,6 +36,6 @@ If macOS blocks the app, open **System Settings → Privacy & Security**, scroll
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: BmikiJmPHk2vvHt4JKujutgDUvH5oh5fUyLdx8i1ly9WXRGTsi5nvb5FLwgd2qIAxSfUqr7uTOce6BpgQEnJBw==
-length: 2461
+edSignature: Jv9ID11+oWw+CGxJHxN5ZONn7kcVSLhlT8qO84m6mE4q7XGnmLB47zpuhPnKx4bSuUIGu2U+2kTI31G5+PyNDw==
+length: 2407
 -->
