@@ -1,8 +1,20 @@
-<?xml version="1.0" standalone="yes"?><!-- sparkle-sign-warning:
+<?xml version="1.0" standalone="yes"?>
+<!-- sparkle-sign-warning:
 IMPORTANT: This file was signed by Sparkle. Any modifications to this file requires re-signing this file with generate_appcast or sign_update! The signed signature will be embedded at the end of this file.
---><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+-->
+<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
     <channel>
         <title>Bluetooth Control</title>
+        <item>
+            <title>0.1.2</title>
+            <pubDate>Mon, 07 Dec 2026 18:47:07 +0100</pubDate>
+            <sparkle:version>3</sparkle:version>
+            <sparkle:shortVersionString>0.1.2</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[Bluetooth Control is now signed with Apple Developer ID and notarized by Apple. You can open the app after moving it to Applications. macOS may ask for Bluetooth access again when upgrading from a previous prerelease.
+]]></description>
+            <enclosure url="https://github.com/DzmitryTarashkevich/BluetoothControl/releases/download/v0.1.2/BluetoothControl-0.1.2.zip" length="3525066" type="application/octet-stream" sparkle:edSignature="JCuxQjBpjEysw8dhj4SwPvj1FP8SP8C6zawokOz+BroQwZZ22QX/eLo8RmOXCb8O1P39KSCDysI+YHs5JOgoBA=="/>
+        </item>
         <item>
             <title>0.1.1</title>
             <pubDate>Thu, 03 Dec 2026 12:00:04 +0100</pubDate>
@@ -19,10 +31,11 @@ This release is signed with a personal certificate and is not notarized by Apple
 If macOS blocks the app, open **System Settings → Privacy & Security**, scroll to
 **Security**, and click **Open Anyway**. Then allow Bluetooth access when prompted.
 ]]></description>
-            <enclosure url="https://github.com/DzmitryTarashkevich/BluetoothControl/releases/download/v0.1.1/BluetoothControl-0.1.1.zip" length="3483467" type="application/octet-stream" sparkle:edSignature="e6uglm4u7SxivuI1TPKjd9V4MT5wazNTL9Jqc6kzAqjbq8OTMVC3z+SfqcBLlCiLa6F4tJDmTDLYrY6BnROHCg=="></enclosure>
+            <enclosure url="https://github.com/DzmitryTarashkevich/BluetoothControl/releases/download/v0.1.1/BluetoothControl-0.1.1.zip" length="3483467" type="application/octet-stream" sparkle:edSignature="e6uglm4u7SxivuI1TPKjd9V4MT5wazNTL9Jqc6kzAqjbq8OTMVC3z+SfqcBLlCiLa6F4tJDmTDLYrY6BnROHCg=="/>
         </item>
     </channel>
-</rss><!-- sparkle-signatures:
-edSignature: LQym8iOzqrqtR3DAms71PpZEz51yi4ugsa6cvBg6Q8ZMMJVsutAipS1sQPHooGe7LrvadBFTEUUWiQi0y7ZMDA==
-length: 1545
+</rss>
+<!-- sparkle-signatures:
+edSignature: BmikiJmPHk2vvHt4JKujutgDUvH5oh5fUyLdx8i1ly9WXRGTsi5nvb5FLwgd2qIAxSfUqr7uTOce6BpgQEnJBw==
+length: 2461
 -->
