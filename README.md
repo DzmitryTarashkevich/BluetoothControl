@@ -1,7 +1,7 @@
 <div align="center">
   <h1><sup><img src="Resources/AppIconArtwork.png" width="72" align="middle" alt="App icon"></sup> Bluetooth Control</h1>
   <p>A lightweight menu bar app that gives you more control over Bluetooth on your Mac.</p>
-  <p><a href="https://github.com/DzmitryTarashkevich/BluetoothControl/releases?q=prerelease%3Atrue"><img src="docs/images/view-releases.png" width="197" alt="View latest prerelease"></a></p>
+  <p><a href="https://github.com/DzmitryTarashkevich/BluetoothControl/releases/download/v0.1.2/BluetoothControl-0.1.2.zip"><img src="docs/images/download-macos.png" width="200" alt="Download Bluetooth Control for macOS"></a></p>
   <p>
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/images/bluetooth-menu.png">
@@ -9,6 +9,7 @@
     </picture>
   </p>
   <p>
+    <a href="https://github.com/DzmitryTarashkevich/BluetoothControl/releases/latest"><img src="https://img.shields.io/github/v/release/DzmitryTarashkevich/BluetoothControl?style=for-the-badge&amp;label=release&amp;color=3d6a97" alt="Latest release"></a>
     <a href="#install"><img src="https://img.shields.io/badge/macOS%2014%2B-3d6a97?style=for-the-badge&amp;logo=apple&amp;logoColor=white" alt="Requires macOS 14 or later"></a>
     <a href="COPYRIGHT"><img src="https://img.shields.io/badge/GPLv3%2B-555555?style=for-the-badge&amp;logo=gnu&amp;logoColor=white" alt="GNU GPL version 3 or later"></a>
     <a href="https://github.com/sponsors/DzmitryTarashkevich"><img src="https://img.shields.io/badge/sponsor-%2330363D.svg?style=for-the-badge&amp;logo=GitHub-Sponsors&amp;logoColor=%23EA4AAA" alt="Support on GitHub Sponsors"></a>
@@ -28,7 +29,7 @@
 
 ## Install
 
-1. Download the ZIP from the [latest prerelease](https://github.com/DzmitryTarashkevich/BluetoothControl/releases?q=prerelease%3Atrue), unzip it, and move **Bluetooth Control.app** to **Applications**.
+1. [Download Bluetooth Control for macOS](https://github.com/DzmitryTarashkevich/BluetoothControl/releases/download/v0.1.2/BluetoothControl-0.1.2.zip), unzip it, and move **Bluetooth Control.app** to **Applications**.
 2. Open **Bluetooth Control** and allow Bluetooth access when prompted.
 3. **Optional:**
    - Enable **Settings → General →** <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-power-inline-dark.png"><img src="docs/images/readme-power-inline-light.png" width="20" height="20" align="absmiddle" alt=""></picture> **Launch at login** to start Bluetooth Control automatically.
