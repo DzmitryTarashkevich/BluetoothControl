@@ -103,10 +103,14 @@ memory. It neither records audio nor changes the microphone or sound effects dev
 - **Device names match System Settings.** The list uses the user-assigned name when macOS
   has one, and the name the device advertises otherwise. Names are read on each refresh,
   including the next launch if the app was not running during the rename.
-- **Device icons** use the Bluetooth device class where available. For HID devices that
-  do not report a class, the primary HID usage identifies mice, keyboards and controllers.
-  The last known HID type is saved by device address and retained after disconnect and
-  restart; if no type is known yet, the app falls back to the device name.
+- **Device icons** use the specific Bluetooth device class when available. HID input can
+  refine a generic pointing class or identify a device with no Bluetooth class. A controller,
+  keyboard or pen tablet with a built-in touchpad keeps its own icon.
+  The app remembers the resolved HID type after disconnect and restart. When device data
+  is ambiguous, the advertised name can identify a keyboard, controller or trackpad.
+  A trackpad shows a finger on a pad. The app shows a pen for the Bluetooth Digital Pen class
+  or when HID reports pen input, and a cursor for a generic Bluetooth digitizer. When no
+  type can be identified, the app shows a generic Bluetooth icon.
 - **Battery level** for connected devices, shown on the row like the system menu: a glyph
   plus percent, or `L · R · Case` for AirPods-style devices; red at ≤20%. This depends on
   the device reporting it. Sources include IOBluetooth's undocumented `batteryPercent*`
