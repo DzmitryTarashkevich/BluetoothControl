@@ -32,6 +32,35 @@ struct HIDDeviceKindReaderTests {
         #expect(restarted.kind(for: "aa-bb-cc-dd-ee-02") == .mouse)
     }
 
+    @Test func remembersTrackpadAndPenDigitizerAfterRestart() {
+        let store = defaults()
+        let reader = HIDDeviceKindReader(defaults: store, snapshot: {
+            ["aa-bb-cc-dd-ee-01": .trackpad, "aa-bb-cc-dd-ee-02": .penDigitizer]
+        })
+        #expect(reader.kind(for: "aa-bb-cc-dd-ee-01") == .trackpad)
+        #expect(store.dictionary(forKey: "hidDeviceKinds")?["aa-bb-cc-dd-ee-02"] as? String == "digitizer")
+        let restarted = HIDDeviceKindReader(defaults: store, snapshot: { [:] })
+        #expect(restarted.kind(for: "aa-bb-cc-dd-ee-01") == .trackpad)
+        #expect(restarted.kind(for: "aa-bb-cc-dd-ee-02") == .penDigitizer)
+    }
+
+    @Test(arguments: [DeviceKind.gamepad, .keyboard, .penDigitizer, .mouse])
+    func touchpadOnlySnapshotsRefineMiceAndPreserveCompositeDevices(previous: DeviceKind) {
+        let store = defaults()
+        let address = "aa-bb-cc-dd-ee-01"
+        var snapshot = [address: previous]
+        let reader = HIDDeviceKindReader(defaults: store, refreshInterval: 0, snapshot: { snapshot })
+        #expect(reader.kind(for: address) == previous)
+
+        snapshot = [address: .trackpad]
+        let expected = previous == .mouse ? .trackpad : previous
+        #expect(reader.kind(for: address) == expected)
+        snapshot = [address: .mouse]
+        #expect(reader.kind(for: address) == expected)
+        let restarted = HIDDeviceKindReader(defaults: store, snapshot: { [:] })
+        #expect(restarted.kind(for: address) == expected)
+    }
+
     @Test func unknownAndInvalidSnapshotsDoNotReplaceKnownKinds() {
         let store = defaults()
         var snapshot: [String: DeviceKind] = ["aa-bb-cc-dd-ee-01": .keyboard]

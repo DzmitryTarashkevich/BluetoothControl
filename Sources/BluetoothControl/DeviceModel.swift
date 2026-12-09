@@ -11,9 +11,7 @@ struct BTDevice: Identifiable, Hashable {
     var kind: DeviceKind = .unknown
     var battery: BatteryInfo? = nil              // connected devices only, when reported
 
-    /// SF Symbol matching what macOS shows for this device class in its own menus.
-    /// Falls back to a name-based guess when the Class-of-Device was uninformative
-    /// (BLE devices and Macs report CoD 0/0, so the class alone can't classify them).
+    /// Symbol for the resolved device kind, with a name-based fallback for unknown devices.
     var symbolName: String {
         kind == .unknown ? DeviceKind.guessFromName(name).symbolName : kind.symbolName
     }
@@ -57,21 +55,45 @@ struct BatteryInfo: Hashable {
     }
 }
 
-/// Coarse device category derived from the Bluetooth Class of Device (CoD) fields,
-/// mapped to the closest SF Symbol so each row gets the same kind of glyph the
-/// system Bluetooth menu uses (headphones, keyboard, mouse, …).
+/// Device category inferred from Bluetooth and HID metadata and mapped to an SF Symbol.
 enum DeviceKind {
-    case headphones, speaker, keyboard, mouse, gamepad
+    case headphones, speaker, keyboard, mouse, trackpad, digitizer, penDigitizer, gamepad
     case phone, computer, watch, display, printer, unknown
 
     static func fromHID(usagePage: Int, usage: Int) -> DeviceKind {
-        guard usagePage == 1 else { return .unknown }
-        switch usage {
-        case 2: return .mouse
-        case 6: return .keyboard
-        case 4, 5: return .gamepad
+        switch (usagePage, usage) {
+        case (0x01, 0x02): return .mouse
+        case (0x01, 0x06): return .keyboard
+        case (0x01, 0x04), (0x01, 0x05): return .gamepad
+        case (0x0D, 0x02), (0x0D, 0x03): return .penDigitizer // Pen, Light Pen
+        case (0x0D, 0x05): return .trackpad
         default: return .unknown
         }
+    }
+
+    /// A touchpad can be part of a gamepad, keyboard, or pen tablet.
+    static func preferredHIDKind(_ first: DeviceKind, _ second: DeviceKind) -> DeviceKind {
+        [.gamepad, .keyboard, .penDigitizer, .trackpad, .mouse]
+            .first { $0 == first || $0 == second } ?? .unknown
+    }
+
+    /// Keep a specific Bluetooth class. For an ambiguous pointer, try HID and then the
+    /// advertised name before falling back to the generic device class or the HID mouse role.
+    func refined(withHID hid: @autoclosure () -> DeviceKind, advertisedName: String?) -> DeviceKind {
+        guard self == .unknown || self == .digitizer || self == .mouse else { return self }
+        let hidKind = hid()
+        switch hidKind {
+        case .gamepad, .keyboard, .trackpad, .penDigitizer: return hidKind
+        default: break
+        }
+        if let advertisedName {
+            let namedKind = DeviceKind.guessFromName(advertisedName)
+            switch namedKind {
+            case .keyboard, .gamepad, .trackpad: return namedKind
+            default: break
+            }
+        }
+        return self == .unknown ? hidKind : self
     }
 
     var symbolName: String {
@@ -80,6 +102,9 @@ enum DeviceKind {
         case .speaker:    return "hifispeaker"
         case .keyboard:   return "keyboard.fill"
         case .mouse:      return "magicmouse"
+        case .trackpad:   return "rectangle.and.hand.point.up.left"
+        case .digitizer:  return "cursorarrow"
+        case .penDigitizer: return "pencil.tip"
         case .gamepad:    return "gamecontroller"
         case .phone:      return "iphone"
         case .computer:   return "laptopcomputer"
@@ -107,18 +132,16 @@ enum DeviceKind {
             default:               return .headphones    // car audio, HiFi, etc. → audio glyph
             }
         case 0x05:  // Peripheral — minor's high bits select keyboard/pointing.
-            let kbd = (minor & 0x10) != 0
-            let ptr = (minor & 0x20) != 0
-            if kbd && ptr { return .keyboard }           // combo → keyboard glyph
-            if kbd        { return .keyboard }
-            if ptr {
-                // Pointing-device sub-type lives in the low nibble.
-                switch minor & 0x0F {
-                case 0x05: return .gamepad               // digitizer/gamepad-ish
-                default:   return .mouse
-                }
+            // The low nibble identifies the subtype independently of the pointing flag.
+            let subtype = minor & 0x0F
+            switch subtype {
+            case 0x01, 0x02: return .gamepad // Joystick, Gamepad
+            case 0x07: return .penDigitizer  // Digital Pen
+            default: break
             }
-            return .unknown
+            if (minor & 0x10) != 0 { return .keyboard } // includes keyboard/pointing combos
+            if subtype == 0x05 { return .digitizer }
+            return (minor & 0x20) != 0 ? .mouse : .unknown
         case 0x09:  // Wearable
             return .watch
         case 0x06:  // Imaging (printer/display)
@@ -130,9 +153,8 @@ enum DeviceKind {
         }
     }
 
-    /// Last-resort classification from the device name, for BLE devices / Macs whose
-    /// Class-of-Device is 0/0. Keyword match on a lowercased name; order matters
-    /// (most specific first).
+    /// Name-based fallback for ambiguous or missing device metadata. Check specific
+    /// keywords before broad product-line guesses.
     static func guessFromName(_ name: String) -> DeviceKind {
         let n = name.lowercased()
         func has(_ words: String...) -> Bool { words.contains { n.contains($0) } }
@@ -140,8 +162,10 @@ enum DeviceKind {
         if has("airpods", "headphone", "headset", "buds", "wh-", "wf-", "earbud") { return .headphones }
         if has("speaker", "soundbar", "powerconf", "homepod") { return .speaker }
         if has("keyboard", "k380", "keychron", "magic keyboard") { return .keyboard }
-        if has("mouse", "trackpad", "mx ", "magic mouse") { return .mouse }
+        if has("mouse") { return .mouse }
         if has("controller", "gamepad", "dualsense", "dualshock", "xbox", "joy-con") { return .gamepad }
+        if has("trackpad", "touchpad", "track pad", "touch pad") { return .trackpad }
+        if has("mx ") { return .mouse }
         if has("macbook", "imac", "mac mini", "mac studio", "mac pro") { return .computer }
         if has("iphone") { return .phone }
         if has("watch") { return .watch }

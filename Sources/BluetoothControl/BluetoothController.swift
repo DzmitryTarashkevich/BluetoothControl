@@ -73,7 +73,7 @@ final class BluetoothController: NSObject, BluetoothDeviceControlling {
         return snapshots.map { snapshot in
             let (device, address, connected, _) = snapshot
             let classicKind = DeviceKind.from(major: Int(device.deviceClassMajor), minor: Int(device.deviceClassMinor))
-            let kind = classicKind == .unknown ? hidKindReader.kind(for: address) : classicKind
+            let kind = classicKind.refined(withHID: hidKindReader.kind(for: address), advertisedName: device.name)
             return PairedDevice(
                 address: address,
                 name: visibleName(of: device),

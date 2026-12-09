@@ -1,7 +1,7 @@
 import Foundation
 import IOKit
 
-/// Look up the primary HID usage by Bluetooth address, not by device name.
+/// Look up top-level HID usages by Bluetooth address.
 @MainActor
 final class HIDDeviceKindReader {
     private var cache: [String: DeviceKind] = [:]
@@ -30,8 +30,12 @@ final class HIDDeviceKindReader {
             var changed = false
             for (address, kind) in snapshot?() ?? readDevices() {
                 guard let address = Self.validAddress(address), Self.name(for: kind) != nil else { continue }
-                if cache[address] != kind {
-                    cache[address] = kind
+                // While a device disconnects, a fallback mouse or touchpad service can outlive its main service.
+                let previous = cache[address] ?? .unknown
+                let isPointingFallback = kind == .mouse || kind == .trackpad
+                let observed = isPointingFallback ? DeviceKind.preferredHIDKind(previous, kind) : kind
+                if previous != observed {
+                    cache[address] = observed
                     changed = true
                 }
             }
@@ -58,6 +62,8 @@ final class HIDDeviceKindReader {
         switch kind {
         case .keyboard: return "keyboard"
         case .mouse: return "mouse"
+        case .trackpad: return "trackpad"
+        case .penDigitizer: return "digitizer" // Existing cache entries come from HID Pen and Light Pen.
         case .gamepad: return "gamepad"
         default: return nil
         }
@@ -67,6 +73,8 @@ final class HIDDeviceKindReader {
         switch name {
         case "keyboard": return .keyboard
         case "mouse": return .mouse
+        case "trackpad": return .trackpad
+        case "digitizer": return .penDigitizer
         case "gamepad": return .gamepad
         default: return nil
         }
@@ -82,11 +90,19 @@ final class HIDDeviceKindReader {
             func value(_ key: String) -> Any? {
                 IORegistryEntryCreateCFProperty(service, key as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue()
             }
-            guard let address = value("DeviceAddress") as? String,
-                  let page = (value("PrimaryUsagePage") as? NSNumber)?.intValue,
-                  let usage = (value("PrimaryUsage") as? NSNumber)?.intValue else { continue }
-            let kind = DeviceKind.fromHID(usagePage: page, usage: usage)
-            if kind != .unknown { result[normalizeAddress(address)] = kind }
+            guard let rawAddress = value("DeviceAddress") as? String,
+                  let address = Self.validAddress(rawAddress) else { continue }
+            let page = (value("PrimaryUsagePage") as? NSNumber)?.intValue ?? 0
+            let usage = (value("PrimaryUsage") as? NSNumber)?.intValue ?? 0
+            var kind = DeviceKind.fromHID(usagePage: page, usage: usage)
+            for pair in value("DeviceUsagePairs") as? [[String: NSNumber]] ?? [] {
+                guard let page = pair["DeviceUsagePage"], let usage = pair["DeviceUsage"] else { continue }
+                let pairKind = DeviceKind.fromHID(usagePage: page.intValue, usage: usage.intValue)
+                kind = DeviceKind.preferredHIDKind(kind, pairKind)
+            }
+            if kind != .unknown {
+                result[address] = DeviceKind.preferredHIDKind(result[address] ?? .unknown, kind)
+            }
         }
         return result
     }
