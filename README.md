@@ -70,12 +70,10 @@ The menu bar icon shows connection status and warnings. Hover over **Settings �
 - <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-blocked-dark.png"><img src="docs/images/readme-blocked-light.png" width="36" height="24" align="absmiddle" alt=""></picture> Auto-connect blocked
 - <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-off-dark.png"><img src="docs/images/readme-off-light.png" width="36" height="24" align="absmiddle" alt=""></picture> Bluetooth off
 - <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-permission-dark.png"><img src="docs/images/readme-permission-light.png" width="36" height="24" align="absmiddle" alt=""></picture> Bluetooth access not allowed
+- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-update-dark.png"><img src="docs/images/readme-update-light.png" width="36" height="24" align="absmiddle" alt=""></picture> Update available
 
 Warnings replace the count. Hover over the icon to see the count and the devices with low battery or the most recently blocked auto-connect.
 The auto-connect warning clears when the device reconnects through Bluetooth Control, including via **Connect once**.
-
-When the hand becomes an <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-update-dark.png"><img src="docs/images/readme-update-light.png" width="36" height="24" align="absmiddle" alt=""></picture> **up arrow**, open the menu and choose **Update Available…** to see what’s new.
-Choose **Install and Relaunch** to download the update and reopen the app automatically.
 
 ### <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-stack-inline-dark.png"><img src="docs/images/readme-stack-inline-light.png" width="32" height="32" align="absmiddle" alt=""></picture>Action pop-ups
 
