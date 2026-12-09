@@ -72,8 +72,7 @@ The menu bar icon shows connection status and warnings. Hover over **Settings â†
 - <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-permission-dark.png"><img src="docs/images/readme-permission-light.png" width="36" height="24" align="absmiddle" alt=""></picture> Bluetooth access not allowed
 - <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-update-dark.png"><img src="docs/images/readme-update-light.png" width="36" height="24" align="absmiddle" alt=""></picture> Update available
 
-Warnings replace the count. Hover over the icon to see the count and the devices with low battery or the most recently blocked auto-connect.
-The auto-connect warning clears when the device reconnects through Bluetooth Control, including via **Connect once**.
+Hover over the icon to see details.
 
 ### <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-stack-inline-dark.png"><img src="docs/images/readme-stack-inline-light.png" width="32" height="32" align="absmiddle" alt=""></picture>Action pop-ups
 
