@@ -6,6 +6,18 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Bluetooth Control</title>
         <item>
+            <title>0.1.3</title>
+            <pubDate>Wed, 09 Dec 2026 20:03:03 +0100</pubDate>
+            <sparkle:version>4</sparkle:version>
+            <sparkle:shortVersionString>0.1.3</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[- When a background check finds an update, an up arrow appears in the menu bar. Choose **Update Available…** to review the release notes.
+- In this version and later, **Install and Relaunch** downloads the update and reopens Bluetooth Control in one step.
+- Improved Bluetooth device icons, including trackpads and pens. Keyboards and controllers with built-in touchpads keep their own icons.
+]]></description>
+            <enclosure url="https://github.com/DzmitryTarashkevich/BluetoothControl/releases/download/v0.1.3/BluetoothControl.zip" length="3564390" type="application/octet-stream" sparkle:edSignature="wDA6TOjn0/sXpjH4mQ2gMKX4oOc+dMtHQlrzEzRnSF1s/2Z9dPShNzDgHOGuPPqCdFMTm07E/HDXrK9OJPUPDw=="/>
+        </item>
+        <item>
             <title>0.1.2</title>
             <pubDate>Mon, 07 Dec 2026 18:47:07 +0100</pubDate>
             <sparkle:version>3</sparkle:version>
@@ -36,6 +48,6 @@ If macOS blocks the app, open **System Settings → Privacy & Security**, scroll
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: Jv9ID11+oWw+CGxJHxN5ZONn7kcVSLhlT8qO84m6mE4q7XGnmLB47zpuhPnKx4bSuUIGu2U+2kTI31G5+PyNDw==
-length: 2407
+edSignature: j2huSDKV6QZ/3OnQSgzJ1A4Ttzf3RZUY59NPNJI4QB68zRNzx0PToztVywuVbMDCXz/fCEEoZWPjQvMI+HAGDg==
+length: 3502
 -->
