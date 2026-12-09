@@ -139,6 +139,9 @@ checks enabled, automatic installation off, and no setup prompt on launch.
    opening a window or moving the Bluetooth glyph or upper indicator. Open the menu and
    choose **Update Available…**. Confirm that **Remind Me Later** keeps the arrow and
    **Skip This Version** clears it.
+   On an older test build, initiate a manual check and click **Install and Relaunch** once.
+   Confirm that the app downloads the update and reopens at the new build without asking
+   for a second confirmation. Repeat from **Update Available…** after a scheduled check.
 2. Enable automatic installation and let a background check find an ordinary signed
    update. Exercise a Bluetooth action while the update prepares. Confirm installation and
    relaunch wait until the action settles. Check that Bluetooth permission, battery

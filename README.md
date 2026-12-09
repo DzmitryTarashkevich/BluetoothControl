@@ -75,6 +75,7 @@ Warnings replace the count. Hover over the icon to see the count and the devices
 The auto-connect warning clears when the device reconnects through Bluetooth Control, including via **Connect once**.
 
 When the hand becomes an <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-update-dark.png"><img src="docs/images/readme-update-light.png" width="36" height="24" align="absmiddle" alt=""></picture> **up arrow**, open the menu and choose **Update Available…** to see what’s new.
+Choose **Install and Relaunch** to download the update and reopen the app automatically.
 
 ### <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-stack-inline-dark.png"><img src="docs/images/readme-stack-inline-light.png" width="32" height="32" align="absmiddle" alt=""></picture>Action pop-ups
 

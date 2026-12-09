@@ -16,20 +16,25 @@ final class UpdateController: NSObject, ObservableObject, SPUUpdaterDelegate, SP
     private var hasScheduledUpdate = false {
         didSet { refreshUpdateAvailability() }
     }
-    private var controller: SPUStandardUpdaterController?
+    private var updater: SPUUpdater?
     private let installation = UpdateInstallation(activity: Activity.bluetooth)
     private var observations: Set<AnyCancellable> = []
 
     func start() {
         // Local builds with no release feed or key run without an updater.
-        guard controller == nil,
+        guard updater == nil,
               Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") != nil,
               Bundle.main.object(forInfoDictionaryKey: "SUPublicEDKey") != nil else { return }
 
-        let controller = SPUStandardUpdaterController(startingUpdater: false, updaterDelegate: self,
-                                                      userDriverDelegate: self)
-        self.controller = controller
-        let updater = controller.updater
+        let driver = UpdateUserDriver(hostBundle: .main, delegate: self)
+        let updater = SPUUpdater(hostBundle: .main, applicationBundle: .main, userDriver: driver, delegate: self)
+        do {
+            try updater.start()
+        } catch {
+            log.error("Failed to start update checks: \(error.localizedDescription, privacy: .public)")
+            return
+        }
+        self.updater = updater
         Publishers.Merge4(
             updater.publisher(for: \.automaticallyChecksForUpdates),
             updater.publisher(for: \.automaticallyDownloadsUpdates),
@@ -46,12 +51,11 @@ final class UpdateController: NSObject, ObservableObject, SPUUpdaterDelegate, SP
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in self?.installation.installIfIdle() }
             .store(in: &observations)
-        controller.startUpdater()
         refreshPreferences()
     }
 
     private func refreshPreferences() {
-        guard let updater = controller?.updater else { return }
+        guard let updater else { return }
         let latest = Preferences(automaticallyChecks: updater.automaticallyChecksForUpdates,
                                  automaticallyInstalls: updater.automaticallyDownloadsUpdates,
                                  allowsAutomaticInstallation: updater.allowsAutomaticUpdates,
@@ -66,16 +70,21 @@ final class UpdateController: NSObject, ObservableObject, SPUUpdaterDelegate, SP
     }
 
     func setAutomaticChecks(_ enabled: Bool) {
-        controller?.updater.automaticallyChecksForUpdates = enabled
+        updater?.automaticallyChecksForUpdates = enabled
         refreshPreferences()
     }
 
     func setAutomaticInstallation(_ enabled: Bool) {
-        controller?.updater.automaticallyDownloadsUpdates = enabled
+        updater?.automaticallyDownloadsUpdates = enabled
         refreshPreferences()
     }
 
-    func checkForUpdates() { controller?.checkForUpdates(nil) }
+    func checkForUpdates() { updater?.checkForUpdates() }
+
+    func updater(_ updater: SPUUpdater, shouldPostponeRelaunchForUpdate item: SUAppcastItem,
+                 untilInvokingBlock install: @escaping () -> Void) -> Bool {
+        installation.postponeIfBusy(install)
+    }
 
     func updater(_ updater: SPUUpdater, willInstallUpdateOnQuit item: SUAppcastItem,
                  immediateInstallationBlock install: @escaping () -> Void) -> Bool {

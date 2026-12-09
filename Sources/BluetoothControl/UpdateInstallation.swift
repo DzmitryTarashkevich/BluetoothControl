@@ -1,4 +1,4 @@
-/// Holds Sparkle's quiet install request until Bluetooth work settles.
+/// Holds Sparkle's install request until Bluetooth work settles.
 @MainActor
 final class UpdateInstallation {
     private let activity: Activity
@@ -10,6 +10,12 @@ final class UpdateInstallation {
 
     func schedule(isAllowed: @escaping () -> Bool, install: @escaping () -> Void) {
         pending = (isAllowed, install)
+    }
+
+    func postponeIfBusy(_ install: @escaping () -> Void) -> Bool {
+        guard activity.isRunning else { return false }
+        schedule(isAllowed: { true }, install: install)
+        return true
     }
 
     func installIfIdle() {

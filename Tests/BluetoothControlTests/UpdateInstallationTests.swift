@@ -3,6 +3,21 @@ import Testing
 
 @MainActor
 struct UpdateInstallationTests {
+    @Test func aRequestedRelaunchWaitsOnlyWhileBluetoothIsBusy() {
+        let activity = Activity()
+        let installation = UpdateInstallation(activity: activity)
+        var continuations = 0
+        #expect(!installation.postponeIfBusy { continuations += 1 })
+        let finishConnection = activity.begin("Test connection")
+        #expect(installation.postponeIfBusy { continuations += 1 })
+        installation.installIfIdle()
+        #expect(continuations == 0)
+        finishConnection()
+        installation.installIfIdle()
+        installation.installIfIdle()
+        #expect(continuations == 1)
+    }
+
     @Test func installationWaitsForAllBluetoothActionsAndRunsOnce() {
         let activity = Activity()
         let installation = UpdateInstallation(activity: activity)

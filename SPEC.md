@@ -259,9 +259,11 @@ Public builds check for updates daily in the background, including public prerel
 while the app is distributed as a prerelease. General → Updates lets
 you turn checks off or choose **Check for Updates…** at any time. There is no updater setup
 prompt. When a compatible release is available, Sparkle shows its release notes and lets
-you install, defer, or skip it. If a scheduled check finds an update that needs your
-attention, a short solid up arrow replaces the hand in the menu bar without opening a
-window. The Bluetooth glyph and upper status indicator stay in place. Choose
+you install, defer, or skip it. **Install and Relaunch** downloads and verifies the
+update, waits for current Bluetooth actions to finish, then installs it and reopens the
+app. macOS may still ask for installation permission. If a scheduled check finds an update
+that needs your attention, a short solid up arrow replaces the hand in the menu bar without
+opening a window. The Bluetooth glyph and upper status indicator stay in place. Choose
 **Update Available…** in the menu to open the release notes. Choosing **Remind Me Later**
 keeps the reminder for the running session. Starting installation, skipping the release,
 or turning off automatic checks hides it.
