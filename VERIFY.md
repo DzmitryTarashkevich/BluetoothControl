@@ -151,8 +151,8 @@ checks enabled, automatic installation off, and no setup prompt on launch.
    standard dialog asks for approval. Confirm a private test build is not offered by the
    public feed and a modified ZIP cannot install.
 4. Before calling a public rollout ready, inspect the published appcast and confirm
-   it points to the intended public version and its versioned Mac ZIP. Download the ZIP
-   from the release and verify its SHA-256 against the checksum produced for that build.
+   it points to `BluetoothControl.zip` under the intended release tag. Download the ZIP
+   from that URL and verify its SHA-256 against the checksum produced for that build.
 5. Inspect the actual final release ZIP and extracted app. Verify that Bluetooth Control,
    BatteryProbe, and Sparkle's nested code have valid signatures from the expected signer,
    arm64 and x86_64 slices, Hardened Runtime, the expected SDK and entitlements, and no

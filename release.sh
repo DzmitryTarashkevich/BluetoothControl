@@ -59,7 +59,13 @@ expected_sdk="$(xcrun --sdk "${release_sdk:-macosx}" --show-sdk-version)"
 APP_NAME="Bluetooth Control"
 APP_PATH=".build/$APP_NAME.app"
 DIST_DIR="dist"
-ZIP_PATH="$DIST_DIR/BluetoothControl-$VERSION.zip"
+if [ "$RELEASE_PRIVATE_PREVIEW" = 1 ]; then
+    OUTPUT_DIR="$DIST_DIR"
+    ZIP_PATH="$OUTPUT_DIR/BluetoothControl-$VERSION.zip"
+else
+    OUTPUT_DIR="$DIST_DIR/v$VERSION"
+    ZIP_PATH="$OUTPUT_DIR/BluetoothControl.zip"
+fi
 [ ! -e "$ZIP_PATH" ] || die "release archive already exists: $ZIP_PATH"
 
 if [ "$RELEASE_PRIVATE_PREVIEW" = 0 ]; then
@@ -136,12 +142,12 @@ if [ "$RELEASE_PRIVATE_PREVIEW" = 0 ]; then
     generate_public_appcast "$WORK_ZIP"
 fi
 
-mkdir -p "$DIST_DIR"
+mkdir -p "$OUTPUT_DIR"
 mv -n "$WORK_ZIP" "$ZIP_PATH"
 [ ! -e "$WORK_ZIP" ] || die "release archive already exists: $ZIP_PATH"
 if [ -f "$WORK_DIR/appcast.xml" ]; then
-    mv "$WORK_DIR/appcast.xml" "$DIST_DIR/appcast.xml"
-    echo ">> signed public feed: $DIST_DIR/appcast.xml"
+    mv "$WORK_DIR/appcast.xml" "$OUTPUT_DIR/appcast.xml"
+    echo ">> signed public feed: $OUTPUT_DIR/appcast.xml"
 fi
 echo ">> release archive: $ZIP_PATH"
 shasum -a 256 "$ZIP_PATH"

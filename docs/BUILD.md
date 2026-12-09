@@ -123,7 +123,7 @@ To check or correct just this horizontal alignment, run the same script with
 
 Each released version has a GitHub Release with a universal Mac app ZIP, release notes,
 and a SHA-256 checksum. Public releases use Developer ID and Apple notarization.
-`release.sh` stages the ZIP in `dist/` and prints its checksum. See
+`release.sh` stages public releases in `dist/v<VERSION>/` and prints the ZIP checksum. See
 [release verification](../VERIFY.md#sparkle-release-verification)
 for checks on the final archive and the first download on a clean Mac or VM.
 Apple documents the [notarization requirements](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)
@@ -133,9 +133,6 @@ Set `VERSION` to override the marketing version. The script otherwise reads the 
 file or `Resources/Info.plist`, in that order. Use one to three numeric components.
 Set `BUILD_NUMBER` explicitly for every release. Private previews and public releases use
 separate build number sequences.
-The README links to GitHub's prerelease list so the newest prerelease appears first without
-changing the link for every version. When the first stable release is published, switch the
-README links to `/releases/latest`.
 
 ### Private preview
 
@@ -189,8 +186,8 @@ The self-signed channel uses the pinned identity in `release-signing-fingerprint
 does not submit to Apple.
 
 Set `release_tag` to the tag for this release and `appcast_url` to the permanent HTTPS
-feed URL. Use the versioned GitHub asset URL for the ZIP so older feed entries keep
-pointing to their own builds.
+feed URL. Use `/releases/download/<tag>/BluetoothControl.zip` in the appcast so each
+entry points to its own build. Keep the original ZIPs and URLs for earlier entries.
 Check the latest published GitHub Release and appcast before choosing the version and
 build number.
 
@@ -218,15 +215,21 @@ For any public release, including a GitHub prerelease:
    Set `MINIMUM_AUTOUPDATE_VERSION` to the first build number of a significant new series.
    Later releases inherit that threshold from the previous feed.
 2. Run `release.sh` as shown above. It verifies the extracted archive, signs the final ZIP
-   for Sparkle, and writes `dist/appcast.xml` with embedded release notes. It also checks
-   timestamps and the notary log and attaches the ticket.
-3. Verify the final archive. In `dist/`, run `shasum -a 256` on the ZIP and save its
-   output in a `.zip.sha256` file. Publish the release with both files and the release
-   notes. Choose **This is a pre-release** while distributing the app as a prerelease.
-   Verify that the uploaded ZIP downloads publicly and matches the checksum.
-4. Commit the generated `dist/appcast.xml` as `appcast.xml` on `gh-pages` and push the
-   branch. Verify the feed served at `APPCAST_URL` has a valid Sparkle signature,
-   offers the intended build, and points to the verified ZIP.
+   for Sparkle, and writes `BluetoothControl.zip` and a signed `appcast.xml` with embedded
+   release notes in `dist/v<VERSION>/`. It also checks timestamps and the notary log and
+   attaches the ticket.
+3. In that output directory, run `shasum -a 256 BluetoothControl.zip > BluetoothControl.zip.sha256`.
+   Attach the ZIP and its checksum to the release draft with the release notes. For the
+   recommended public download, select **Set as latest release**. Use **This is a pre-release**
+   for preview builds. After publishing, download the ZIP through its tag-specific URL and
+   verify its checksum. For a **Latest** release, check the same checksum through
+   `/releases/latest/download/BluetoothControl.zip`.
+4. Commit the generated `dist/v<VERSION>/appcast.xml` as `appcast.xml` on `gh-pages` and push
+   the branch. Verify that the feed served at `APPCAST_URL` has a valid Sparkle signature,
+   points to the verified ZIP for the new build, and preserves earlier entries. Test an
+   update from the previous public build on a test Mac or VM.
+5. After the first **Latest** release with `BluetoothControl.zip`, switch both README
+   download links to `/releases/latest/download/BluetoothControl.zip`.
 
 Use a new version and build number when changing a published archive. When withdrawing
 a release, publish the signed feed without the old entry before deleting the old asset.

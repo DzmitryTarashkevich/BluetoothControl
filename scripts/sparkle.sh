@@ -94,6 +94,9 @@ generate_public_appcast() (
     appcast="$appcast_dir/appcast.xml"
     [ "$(appcast_value "$appcast" "*[local-name()='version']")" = "$BUILD_NUMBER" ] ||
         sparkle_error "the generated appcast is missing the new build"
+    expected_url="${UPDATE_DOWNLOAD_URL_PREFIX%/}/${archive##*/}"
+    [ "$(appcast_value "$appcast" "enclosure/@url")" = "$expected_url" ] ||
+        sparkle_error "the generated appcast points to the wrong archive"
     sparkle_sign_update --verify "$appcast"
     signature="$(appcast_value "$appcast" "enclosure/@*[local-name()='edSignature']")"
     sparkle_sign_update --verify "$archive" "$signature"
