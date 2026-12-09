@@ -77,7 +77,7 @@ The auto-connect warning clears when the device reconnects through Bluetooth Con
 
 ### <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-stack-inline-dark.png"><img src="docs/images/readme-stack-inline-light.png" width="32" height="32" align="absmiddle" alt=""></picture>Action pop-ups
 
-Enable **Show action pop-ups** in **Settings → General** for more visibility into background actions triggered by shortcuts or when your Mac wakes.
+Action pop-ups show progress and results for device connections and Bluetooth power changes triggered by shortcuts or after your Mac wakes. They’re on by default. To turn them off, use **Settings → General → Show action pop-ups**.
 
 ### <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-pair-dark.png"><img src="docs/images/feature-pair-light.png" width="32" height="32" align="absmiddle" alt=""></picture>Pair a Bluetooth device
 
