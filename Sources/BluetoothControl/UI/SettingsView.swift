@@ -65,7 +65,8 @@ struct GeneralTab: View {
                     }
                 }
                 SettingsRow(title: "Show Bluetooth status in menu bar", symbol: "menubar.rectangle",
-                            trayPreview: (settings.dynamicTrayIcon, state.trayState, state.devices.filter(\.isConnected).count)) {
+                            trayPreview: (settings.dynamicTrayIcon, state.trayState,
+                                          state.devices.filter(\.isConnected).count, updates.updateAvailable)) {
                     Toggle("Show Bluetooth status in menu bar", isOn: $settings.dynamicTrayIcon).labelsHidden()
                 }
                 SettingsRow(title: "Show action pop-ups", symbol: "rectangle.on.rectangle",
@@ -524,7 +525,7 @@ struct SettingsRow<Trailing: View>: View {
     let title: String
     let symbol: String
     var blockIcon: Bool = false
-    var trayPreview: (enabled: Bool, state: TrayState, count: Int)? = nil
+    var trayPreview: (enabled: Bool, state: TrayState, count: Int, updateAvailable: Bool)? = nil
     var help: String? = nil
     @ViewBuilder let trailing: () -> Trailing
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -540,7 +541,7 @@ struct SettingsRow<Trailing: View>: View {
                    let image = TrayIcon.image(
                     for: hovering && trayPreview.enabled && !reduceMotion ? previewState : trayPreview.state,
                     connectedCount: hovering && trayPreview.enabled && !reduceMotion ? 2 : trayPreview.count,
-                    dynamic: trayPreview.enabled) {
+                    dynamic: trayPreview.enabled, updateAvailable: trayPreview.updateAvailable) {
                     Image(nsImage: image)
                         .offset(x: (SettingsLayout.iconWidth - (TrayIcon.image(for: .idle, connectedCount: 0, dynamic: false)?.size.width ?? SettingsLayout.iconWidth)) / 2)
                         .accessibilityHidden(true)

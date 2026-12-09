@@ -342,7 +342,25 @@ enum TrayIcon {
         }
     }
 
-    static func image(for state: TrayState, connectedCount: Int, dynamic: Bool) -> NSImage? {
+    private static func drawUpdateArrow(center: CGFloat, bottom: CGFloat, width: CGFloat) {
+        let halfWidth = width / 2
+        let stemHalfWidth = width / 5
+        let shoulder = bottom + 3.2
+        let stemBottom = bottom + 0.75
+        let arrow = NSBezierPath()
+        arrow.move(to: NSPoint(x: center, y: bottom + 7))
+        arrow.line(to: NSPoint(x: center + halfWidth, y: shoulder))
+        arrow.line(to: NSPoint(x: center + stemHalfWidth, y: shoulder))
+        arrow.line(to: NSPoint(x: center + stemHalfWidth, y: stemBottom))
+        arrow.line(to: NSPoint(x: center - stemHalfWidth, y: stemBottom))
+        arrow.line(to: NSPoint(x: center - stemHalfWidth, y: shoulder))
+        arrow.line(to: NSPoint(x: center - halfWidth, y: shoulder))
+        arrow.close()
+        NSColor.black.setFill()
+        arrow.fill()
+    }
+
+    static func image(for state: TrayState, connectedCount: Int, dynamic: Bool, updateAvailable: Bool = false) -> NSImage? {
         guard let (base, hasArtwork) = baseImage() else { return nil }
         let glyph = hasArtwork ? bluetoothGlyph : nil
         let hand = handArtwork
@@ -365,10 +383,17 @@ enum TrayIcon {
                     let alignedHandOrigin = context.convertToUserSpace(
                         CGPoint(x: handOrigin.x.rounded(), y: handOrigin.y.rounded()))
                     actualHandX = alignedHandOrigin.x
-                    hand.image.draw(in: NSRect(x: alignedHandOrigin.x, y: alignedHandOrigin.y,
-                                         width: handWidth,
-                                         height: height * handSource.height / artworkHeight),
-                              from: .zero, operation: .sourceOver, fraction: alpha)
+                    if updateAvailable {
+                        // Keep the hand's footprint and the same anchor for the indicators above it.
+                        Self.drawUpdateArrow(center: alignedHandOrigin.x + handWidth * hand.visibleCenter,
+                                             bottom: alignedHandOrigin.y,
+                                             width: handWidth * (hand.visibleRight - hand.visibleLeft))
+                    } else {
+                        hand.image.draw(in: NSRect(x: alignedHandOrigin.x, y: alignedHandOrigin.y,
+                                             width: handWidth,
+                                             height: height * handSource.height / artworkHeight),
+                                  from: .zero, operation: .sourceOver, fraction: alpha)
+                    }
                 } else {
                     context.saveGState()
                     context.clip(to: CGRect(x: height * handSource.minX / artworkHeight, y: 0,

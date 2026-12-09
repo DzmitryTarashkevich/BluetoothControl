@@ -72,9 +72,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.appState = appState
         hud = HUDCoordinator(settings: settings)
         settingsWindow = SettingsWindowController(appState: appState, updates: updates)
-        host = Self.makeHost(appState: appState)
+        host = Self.makeHost(appState: appState, updates: updates)
         panel = Self.makePanel(content: host)
         super.init()
+        host.rootView.showUpdate = { [weak self] in
+            self?.closePanel()
+            self?.updates.checkForUpdates()
+        }
         hud.menuFrame = { [weak self] in
             guard let panel = self?.panel, panel.isVisible else { return nil }
             return panel.frame
@@ -519,18 +523,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func bindTray(to button: NSButton) -> AnyCancellable {
         let inputs = Publishers.CombineLatest4(
             appState.$trayState, appState.$devices, settings.$dynamicTrayIcon, appState.$recentlyBlockedDevice)
-        return inputs
-            .map { input -> TrayPresentation in
+        return inputs.combineLatest(updates.$updateAvailable)
+            .map { input, updateAvailable -> TrayPresentation in
                 let (state, devices, dynamic, blockedDevice) = input
                 let connected: [BTDevice] = devices.filter { $0.isConnected }
                 return TrayPresentation(state: state, connectedCount: connected.count, dynamic: dynamic,
-                                        names: state.affectedDevices(in: connected, lastBlockedName: blockedDevice?.name))
+                                        names: state.affectedDevices(in: connected, lastBlockedName: blockedDevice?.name),
+                                        updateAvailable: updateAvailable)
             }
             .removeDuplicates()
             .sink { [weak button] presentation in
                 guard let button else { return }
                 Self.updateTrayIcon(on: button, state: presentation.state, connectedCount: presentation.connectedCount,
-                                    dynamic: presentation.dynamic, affectedDevices: presentation.names)
+                                    dynamic: presentation.dynamic, affectedDevices: presentation.names,
+                                    updateAvailable: presentation.updateAvailable)
             }
     }
 
@@ -539,13 +545,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let connectedCount: Int
         let dynamic: Bool
         let names: [String]
+        let updateAvailable: Bool
     }
 
     /// The SwiftUI menu hosted via NSHostingView — not NSPopover. Flush, arrow-less look;
     /// re-renders live on @Published changes. Its intrinsic size drives the panel size.
-    private static func makeHost(appState: AppState) -> NSHostingView<MenuContentView> {
+    private static func makeHost(appState: AppState, updates: UpdateController) -> NSHostingView<MenuContentView> {
         let host = NSHostingView(
-            rootView: MenuContentView(state: appState, quit: { NSApp.terminate(nil) }))
+            rootView: MenuContentView(state: appState, updates: updates, quit: { NSApp.terminate(nil) }))
         host.sizingOptions = [.intrinsicContentSize]
         host.translatesAutoresizingMaskIntoConstraints = false
         host.wantsLayer = true
@@ -607,17 +614,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Menu-bar icon for the current state (see `TrayIcon`); template-rendered so it
     /// adapts to light/dark menu bars.
     private static func updateTrayIcon(on button: NSButton, state: TrayState, connectedCount: Int,
-                                       dynamic: Bool, affectedDevices: [String]) {
+                                       dynamic: Bool, affectedDevices: [String], updateAvailable: Bool) {
         let label = dynamic
             ? state.accessibilityDescription(connectedCount: connectedCount, affectedDevices: affectedDevices)
             : "Bluetooth Control"
-        let image = TrayIcon.image(for: state, connectedCount: connectedCount, dynamic: dynamic)
-        image?.accessibilityDescription = label
+        let updateHint = updateAvailable ? " — Update available" : ""
+        let image = TrayIcon.image(for: state, connectedCount: connectedCount, dynamic: dynamic,
+                                   updateAvailable: updateAvailable)
+        image?.accessibilityDescription = label + updateHint
         button.image = image
-        button.toolTip = dynamic
+        let tooltip = dynamic
             ? state.toolTip(connectedCount: connectedCount, affectedDevices: affectedDevices)
             : "Bluetooth Control"
-        button.setAccessibilityLabel(label)
+        button.toolTip = tooltip + updateHint
+        button.setAccessibilityLabel(label + updateHint)
         if dynamic { log.info("Tray state \(String(describing: state), privacy: .public)") }
     }
 

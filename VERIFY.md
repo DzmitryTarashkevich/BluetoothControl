@@ -134,6 +134,11 @@ checks enabled, automatic installation off, and no setup prompt on launch.
    new version and release notes, with automatic installation unchecked. Change the
    checkbox and confirm the **Automatically install updates** setting follows it. Turn off
    background checks and repeat a manual check.
+   With background checks on and automatic installation off, let a scheduled check find
+   the update while another app is active. Check that the arrow replaces the hand without
+   opening a window or moving the Bluetooth glyph or upper indicator. Open the menu and
+   choose **Update Available…**. Confirm that **Remind Me Later** keeps the arrow and
+   **Skip This Version** clears it.
 2. Enable automatic installation and let a background check find an ordinary signed
    update. Exercise a Bluetooth action while the update prepares. Confirm installation and
    relaunch wait until the action settles. Check that Bluetooth permission, battery

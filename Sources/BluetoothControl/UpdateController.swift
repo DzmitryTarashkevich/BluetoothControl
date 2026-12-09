@@ -12,6 +12,10 @@ final class UpdateController: NSObject, ObservableObject, SPUUpdaterDelegate, SP
     }
 
     @Published private(set) var preferences: Preferences?
+    @Published private(set) var updateAvailable = false
+    private var hasScheduledUpdate = false {
+        didSet { refreshUpdateAvailability() }
+    }
     private var controller: SPUStandardUpdaterController?
     private let installation = UpdateInstallation(activity: Activity.bluetooth)
     private var observations: Set<AnyCancellable> = []
@@ -53,6 +57,12 @@ final class UpdateController: NSObject, ObservableObject, SPUUpdaterDelegate, SP
                                  allowsAutomaticInstallation: updater.allowsAutomaticUpdates,
                                  canCheck: updater.canCheckForUpdates)
         if preferences != latest { preferences = latest }
+        refreshUpdateAvailability()
+    }
+
+    private func refreshUpdateAvailability() {
+        let visible = hasScheduledUpdate && preferences?.automaticallyChecks == true
+        if updateAvailable != visible { updateAvailable = visible }
     }
 
     func setAutomaticChecks(_ enabled: Bool) {
@@ -71,6 +81,7 @@ final class UpdateController: NSObject, ObservableObject, SPUUpdaterDelegate, SP
                  immediateInstallationBlock install: @escaping () -> Void) -> Bool {
         guard !item.isMajorUpgrade, updater.automaticallyChecksForUpdates,
               updater.automaticallyDownloadsUpdates else { return false }
+        hasScheduledUpdate = false
         installation.schedule(isAllowed: { [weak updater] in
             guard let updater else { return false }
             return updater.automaticallyChecksForUpdates && updater.automaticallyDownloadsUpdates
@@ -84,21 +95,28 @@ final class UpdateController: NSObject, ObservableObject, SPUUpdaterDelegate, SP
         installation.cancel()
     }
 
+    func updaterDidNotFindUpdate(_ updater: SPUUpdater, error: Error) {
+        hasScheduledUpdate = false
+    }
+
+    func updater(_ updater: SPUUpdater, userDidMake choice: SPUUserUpdateChoice,
+                 forUpdate item: SUAppcastItem, state: SPUUserUpdateState) {
+        if choice != .dismiss { hasScheduledUpdate = false }
+    }
+
     nonisolated var supportsGentleScheduledUpdateReminders: Bool { true }
 
     nonisolated func standardUserDriverShouldHandleShowingScheduledUpdate(
         _ update: SUAppcastItem, andInImmediateFocus immediateFocus: Bool
     ) -> Bool {
-        immediateFocus
+        false
     }
 
     nonisolated func standardUserDriverWillHandleShowingUpdate(
         _ handleShowingUpdate: Bool, forUpdate update: SUAppcastItem, state: SPUUserUpdateState
     ) {
-        // This accessory app has no Dock icon. Bring up Sparkle's own dialog when
-        // the standard driver would otherwise show it behind other applications.
-        if !handleShowingUpdate {
-            DispatchQueue.main.async { [weak self] in self?.checkForUpdates() }
-        }
+        guard !handleShowingUpdate else { return }
+        // The menu action brings Sparkle's pending dialog to the front.
+        DispatchQueue.main.async { [weak self] in self?.hasScheduledUpdate = true }
     }
 }

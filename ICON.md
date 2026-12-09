@@ -25,8 +25,10 @@ review the rendered README. The app icon is maintained separately.
 For the menu-bar artwork, export representations at its 17pt drawing height
 (17, 34 and 51 pixels high) to avoid an extra resampling step on screen. Preserve
 the aspect ratio and check the combined icon against the system icon at display scale.
-The hand and each status indicator are drawn directly into the final image at their
-display size; avoid introducing intermediate scaled bitmaps in that path.
+Draw the hand, update arrow and upper indicators directly into the final image at their
+display size. When the arrow replaces the hand, keep the same reference bounds for the
+upper indicators and leave the Bluetooth glyph and canvas dimensions in place. The
+entire image belongs to one menu button so its artwork cannot intercept clicks.
 
 ## Updating assets
 

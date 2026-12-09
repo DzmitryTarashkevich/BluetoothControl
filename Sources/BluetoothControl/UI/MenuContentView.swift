@@ -18,7 +18,9 @@ struct MenuContentView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject var state: AppState
     @ObservedObject private var settings: Settings
+    @ObservedObject private var updates: UpdateController
     let quit: () -> Void
+    var showUpdate: () -> Void = {}
     @State private var quitHovering = false
     @State private var moreMenuOpen = false
     @State private var moreTriggerHovered = false
@@ -32,9 +34,10 @@ struct MenuContentView: View {
     // @FocusState only exists to receive key presses; we mirror highlightedDevice into it.
     @FocusState private var keyboardFocus: String?
 
-    init(state: AppState, quit: @escaping () -> Void) {
+    init(state: AppState, updates: UpdateController, quit: @escaping () -> Void) {
         self.state = state
         self.settings = state.settings
+        self.updates = updates
         self.quit = quit
     }
 
@@ -48,6 +51,13 @@ struct MenuContentView: View {
                 }
             }
             .clipped()
+            if updates.updateAvailable {
+                MoreMenuRow(title: "Update Available…", icon: Image(systemName: "arrow.up"),
+                            shortcut: nil, action: showUpdate)
+                    .disabled(updates.preferences?.canCheck != true)
+                    .padding(.top, 4)
+                Divider().padding(.horizontal, MenuLayout.contentInset)
+            }
             footer
         }
         .frame(width: MenuLayout.panelWidth)
@@ -75,6 +85,7 @@ struct MenuContentView: View {
         // control has focus); see DropdownPanel.
         .onChange(of: state.keyboardFocusRequest) { highlightFirstDevice() }
         .onChange(of: moreMenuOpen) { state.menuLayoutChanged.send() }
+        .onChange(of: updates.updateAvailable) { state.menuLayoutChanged.send() }
         // Clear the highlight when asked (menu close + every open) so the pill never persists
         // into a later (e.g. mouse) open. Driving a plain @State makes this reliably stick.
         .onChange(of: state.clearHighlightRequest) {
