@@ -124,8 +124,8 @@ To check or correct just this horizontal alignment, run the same script with
 Each released version has a GitHub Release with a universal Mac app ZIP, release notes,
 and a SHA-256 checksum. Public releases use Developer ID and Apple notarization.
 `release.sh` stages public releases in `dist/v<VERSION>/` and prints the ZIP checksum. See
-[release verification](../VERIFY.md#sparkle-release-verification)
-for checks on the final archive and the first download on a clean Mac or VM.
+[the public release checklist](../VERIFY.md#sparkle-release-verification) for the order
+of verification and publication.
 Apple documents the [notarization requirements](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)
 and [how to test a distribution archive](https://developer.apple.com/documentation/xcode/packaging-mac-software-for-distribution).
 
@@ -191,6 +191,11 @@ entry points to its own build. Keep the original ZIPs and URLs for earlier entri
 Check the latest published GitHub Release and appcast before choosing the version and
 build number.
 
+For releases after the first, save the current published feed in `dist/appcast.xml` or
+pass its path as `PREVIOUS_APPCAST`. Use a `BUILD_NUMBER` above the latest entry. Set
+`MINIMUM_AUTOUPDATE_VERSION` to the first build number of a significant new series. Later
+releases inherit that threshold from the previous feed.
+
 ```sh
 : "${release_tag:?Set release_tag to the GitHub release tag}"
 : "${appcast_url:?Set appcast_url to the public update feed URL}"
@@ -208,35 +213,19 @@ RELEASE_NOTES='/path/to/release-notes.md' \
 sh release.sh
 ```
 
-For any public release, including a GitHub prerelease:
+`release.sh` verifies the app extracted from the final ZIP, including both architectures,
+signatures, secure timestamps, Hardened Runtime, the SDK and entitlements. It checks the
+notarization log, validates the attached ticket and runs `syspolicy_check distribution`.
+It signs the final ZIP for Sparkle and writes `BluetoothControl.zip` and a signed `appcast.xml`
+with embedded release notes in `dist/v<VERSION>/`.
 
-1. For releases after the first, save the current published feed in `dist/appcast.xml`
-   or pass its path as `PREVIOUS_APPCAST`. Use a `BUILD_NUMBER` above the latest entry.
-   Set `MINIMUM_AUTOUPDATE_VERSION` to the first build number of a significant new series.
-   Later releases inherit that threshold from the previous feed.
-2. Run `release.sh` as shown above. It verifies the extracted archive, signs the final ZIP
-   for Sparkle, and writes `BluetoothControl.zip` and a signed `appcast.xml` with embedded
-   release notes in `dist/v<VERSION>/`. It also checks timestamps and the notary log and
-   attaches the ticket.
-3. In that output directory, run `shasum -a 256 BluetoothControl.zip > BluetoothControl.zip.sha256`.
-   Attach the ZIP and its checksum to the release draft with the release notes. For the
-   recommended public download, select **Set as latest release**. Use **This is a pre-release**
-   for preview builds. After publishing, download the ZIP through its tag-specific URL and
-   verify its checksum. For a **Latest** release, check the same checksum through
-   `/releases/latest/download/BluetoothControl.zip`.
-4. Commit the generated `dist/v<VERSION>/appcast.xml` as `appcast.xml` on `gh-pages` and push
-   the branch. Verify that the feed served at `APPCAST_URL` has a valid Sparkle signature,
-   points to the verified ZIP for the new build, and preserves earlier entries. Test an
-   update from the previous public build on a test Mac or VM.
-5. After the first **Latest** release with `BluetoothControl.zip`, switch both README
-   download links to `/releases/latest/download/BluetoothControl.zip`.
+In that output directory, run `shasum -a 256 BluetoothControl.zip > BluetoothControl.zip.sha256`.
+The README downloads from `/releases/latest/download/BluetoothControl.zip`. In GitHub,
+choose **Set as latest release** for a stable release and **This is a pre-release** for a preview.
 
 Use a new version and build number when changing a published archive. When withdrawing
 a release, publish the signed feed without the old entry before deleting the old asset.
 To also remove the withdrawn version from GitHub's Tags page, delete its remote Git tag.
-
-Before switching existing users from self-signed to Developer ID, test that exact upgrade
-with the same Sparkle key and feed; do not assume the signing transition succeeds.
 
 ## Troubleshoot with logs
 

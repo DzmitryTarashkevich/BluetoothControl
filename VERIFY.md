@@ -125,43 +125,22 @@ reconnect behavior remains a separate check.
 
 ## Sparkle release verification
 
-Use a separate HTTPS test feed and test key for update testing. Install an older signed
-build from a browser-downloaded ZIP on a clean test Mac or VM, then publish the newer test
-build to that feed. Confirm **App Settings… → General → Updates** opens with automatic
-checks enabled, automatic installation off, and no setup prompt on launch.
+Run the public release checks on the release Mac.
 
-1. Click **Check for Updates…** and confirm the standard Software Update dialog shows the
-   new version and release notes, with automatic installation unchecked. Change the
-   checkbox and confirm the **Automatically install updates** setting follows it. Turn off
-   background checks and repeat a manual check.
-   With background checks on and automatic installation off, let a scheduled check find
-   the update while another app is active. Check that the arrow replaces the hand without
-   opening a window or moving the Bluetooth glyph or upper indicator. Open the menu and
-   choose **Update Available…**. Confirm that **Remind Me Later** keeps the arrow and
-   **Skip This Version** clears it.
-   On an older test build, initiate a manual check and click **Install and Relaunch** once.
-   Confirm that the app downloads the update and reopens at the new build without asking
-   for a second confirmation. Repeat from **Update Available…** after a scheduled check.
-2. Enable automatic installation and let a background check find an ordinary signed
-   update. Exercise a Bluetooth action while the update prepares. Confirm installation and
-   relaunch wait until the action settles. Check that Bluetooth permission, battery
-   display, and launch at login survive the replacement.
-3. Set `MINIMUM_AUTOUPDATE_VERSION` to the first build of a significant new series and
-   publish that update to the test feed. With automatic installation on, confirm the
-   standard dialog asks for approval. Confirm a private test build is not offered by the
-   public feed and a modified ZIP cannot install.
-4. Before calling a public rollout ready, inspect the published appcast and confirm
-   it points to `BluetoothControl.zip` under the intended release tag. Download the ZIP
-   from that URL and verify its SHA-256 against the checksum produced for that build.
-5. Inspect the actual final release ZIP and extracted app. Verify that Bluetooth Control,
-   BatteryProbe, and Sparkle's nested code have valid signatures from the expected signer,
-   arm64 and x86_64 slices, Hardened Runtime, the expected SDK and entitlements, and no
-   `get-task-allow` entitlement. The release script also rejects home-directory paths in
-   the Bluetooth Control and BatteryProbe executables. For Developer ID, verify secure timestamps,
-   Apple acceptance, the notary log, the stapled ticket and `syspolicy_check distribution`.
-6. For the first Developer ID release and after changes to signing or packaging, download
-   the final ZIP through a browser on a clean test Mac or VM. Move the app to Applications,
-   launch it normally under standard Gatekeeper settings, and verify that it opens without
-   **Open Anyway** or a file-access prompt. Record the Bluetooth permission behavior.
-   If replacing a self-signed build, verify the upgrade from an app copy under Applications.
-   Use the default log location for these checks.
+1. **Build and verify locally.** Run the relevant tests and build the commit you will tag
+   with [`release.sh`](docs/BUILD.md#public-releases). Check that its final ZIP passes the
+   architecture, signing, notarization and Gatekeeper checks, and that the signed feed
+   points to the new ZIP and retains older entries and URLs.
+2. **Publish the GitHub release.** Upload `BluetoothControl.zip` and its SHA-256 checksum
+   file, and add the release notes. Confirm the tag points to the tested commit. Download
+   the ZIP from the tag URL and compare its SHA-256 with the local ZIP. For a stable
+   release, set it as **Latest** and verify the same checksum through the README download URL.
+3. **Publish the update feed.** Push the signed `appcast.xml` to `gh-pages` once the ZIP
+   is available and verified. Wait for GitHub Pages to serve the exact signed file.
+4. **Install the live update.** Start from the previous public build in Applications and
+   choose **Check for Updates…**. Confirm the update installs, the app reopens at the new
+   version and build, and Bluetooth still works with its existing permission.
+
+When changing the updater, test the affected [update paths](SPEC.md#updates) on a separate
+feed with a test key before publishing. When changing the signing identity, test the exact
+upgrade from the previous public build before publishing and check Bluetooth access.
