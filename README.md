@@ -1,7 +1,7 @@
 <div align="center">
   <h1><sup><img src="Resources/AppIconArtwork.png" width="72" align="middle" alt="App icon"></sup> Bluetooth Control</h1>
   <p>A lightweight menu bar app that gives you more control over Bluetooth on your Mac.</p>
-  <p><a href="https://github.com/DzmitryTarashkevich/BluetoothControl/releases/download/v0.1.2/BluetoothControl-0.1.2.zip"><img src="docs/images/download-macos.png" width="200" alt="Download Bluetooth Control for macOS"></a></p>
+  <p><a href="https://github.com/DzmitryTarashkevich/BluetoothControl/releases/latest/download/BluetoothControl.zip"><img src="docs/images/download-macos.png" width="200" alt="Download Bluetooth Control for macOS"></a></p>
   <p>
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/images/bluetooth-menu.png">
@@ -29,7 +29,7 @@
 
 ## Install
 
-1. [Download Bluetooth Control for macOS](https://github.com/DzmitryTarashkevich/BluetoothControl/releases/download/v0.1.2/BluetoothControl-0.1.2.zip), unzip it, and move **Bluetooth Control.app** to **Applications**.
+1. [Download Bluetooth Control for macOS](https://github.com/DzmitryTarashkevich/BluetoothControl/releases/latest/download/BluetoothControl.zip), unzip it, and move **Bluetooth Control.app** to **Applications**.
 2. Open **Bluetooth Control** and allow Bluetooth access when prompted.
 3. **Optional:**
    - Enable **Settings → General →** <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-power-inline-dark.png"><img src="docs/images/readme-power-inline-light.png" width="20" height="20" align="absmiddle" alt=""></picture> **Launch at login** to start Bluetooth Control automatically.
