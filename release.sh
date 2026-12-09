@@ -93,7 +93,7 @@ SIGN_NESTED=1 \
 STRIP_RELEASE_DEBUG=1 \
 VERSION="$VERSION" \
 BUILD_NUMBER="$BUILD_NUMBER" \
-SWIFT_BUILD_ARGS="--arch arm64 --arch x86_64" \
+SWIFT_BUILD_ARGS= UNIVERSAL_BUILD=1 \
 sh ./build.sh
 
 sh ./scripts/verify-release-bundle.sh "$APP_PATH" "$RELEASE_CHANNEL" "$expected_sdk" "$signer_fingerprint"

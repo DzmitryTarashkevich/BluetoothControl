@@ -49,20 +49,33 @@ if [ -n "${SDKROOT:-}" ]; then
     SWIFT_BUILD_ARGS="$SWIFT_BUILD_ARGS -Xlinker -platform_version -Xlinker macos -Xlinker 14.0 -Xlinker $SDK_VERSION"
 fi
 
-echo ">> swift build -c release $SWIFT_BUILD_ARGS"
-# SWIFT_BUILD_ARGS is intentionally a whitespace-separated set of SwiftPM flags,
-# for example: --arch arm64 --arch x86_64 (used by release.sh).
-# shellcheck disable=SC2086
-swift build -c release $SWIFT_BUILD_ARGS
+build_binaries() {
+    echo ">> swift build -c release $* $SWIFT_BUILD_ARGS" >&2
+    # SWIFT_BUILD_ARGS is a whitespace-separated set of SwiftPM flags.
+    # shellcheck disable=SC2086
+    swift build -c release "$@" $SWIFT_BUILD_ARGS >&2 || return
+    # shellcheck disable=SC2086
+    swift build -c release "$@" $SWIFT_BUILD_ARGS --show-bin-path
+}
 
-# shellcheck disable=SC2086
-BIN="$(swift build -c release $SWIFT_BUILD_ARGS --show-bin-path)/$BIN_NAME"
+if [ "${UNIVERSAL_BUILD:-0}" = 1 ]; then
+    # SwiftPM needs full Xcode when both architectures are requested together.
+    arm64_dir="$(build_binaries --arch arm64)"
+    x86_64_dir="$(build_binaries --arch x86_64)"
+    bin_dir="$PWD/.build/universal-release"
+    mkdir -p "$bin_dir"
+    for executable in "$BIN_NAME" BatteryProbe; do
+        lipo -create "$arm64_dir/$executable" "$x86_64_dir/$executable" -output "$bin_dir/$executable"
+    done
+else
+    bin_dir="$(build_binaries)"
+fi
 
 echo ">> assembling bundle (staging)"
 rm -rf "$STAGE"
 mkdir -p "$STAGE/Contents/MacOS" "$STAGE/Contents/Resources"
-cp "$BIN" "$STAGE/Contents/MacOS/$BIN_NAME"
-cp "$(dirname "$BIN")/BatteryProbe" "$STAGE/Contents/MacOS/BatteryProbe"
+cp "$bin_dir/$BIN_NAME" "$STAGE/Contents/MacOS/$BIN_NAME"
+cp "$bin_dir/BatteryProbe" "$STAGE/Contents/MacOS/BatteryProbe"
 if [ "${STRIP_RELEASE_DEBUG:-0}" = 1 ]; then
     # SwiftPM linker debug records contain absolute paths from the build machine.
     /usr/bin/strip -S "$STAGE/Contents/MacOS/$BIN_NAME" "$STAGE/Contents/MacOS/BatteryProbe"
