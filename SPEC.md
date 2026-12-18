@@ -261,25 +261,23 @@ the switch. An unsuccessful attempt to change registration reports the actual er
 ## Updates
 
 Public builds check for updates daily in the background, including public prereleases
-while the app is distributed as a prerelease. General → Updates lets
-you turn checks off or choose **Check for Updates…** at any time. There is no updater setup
-prompt. When a compatible release is available, Sparkle shows its release notes and lets
-you install, defer, or skip it. **Install and Relaunch** downloads and verifies the
-update, waits for current Bluetooth actions to finish, then installs it and reopens the
-app. macOS may still ask for installation permission. If a scheduled check finds an update
-that needs your attention, a short solid up arrow replaces the hand in the menu bar without
-opening a window. The Bluetooth glyph and upper status indicator stay in place. Choose
-**Update Available…** in the menu to open the release notes. Choosing **Remind Me Later**
-keeps the reminder for the running session. Starting installation, skipping the release,
-or turning off automatic checks hides it.
+while the app is distributed as a prerelease. By default, Sparkle downloads and verifies
+ordinary updates in the background, installs them once current Bluetooth actions have settled,
+and relaunches the app. A prepared update can also install on quit. Significant version
+transitions ask for confirmation. macOS may also ask for installation permission.
 
-Automatic installation is off by default. Enable it in the update dialog or in General.
-Ordinary updates then install quietly and relaunch the app once current Bluetooth actions
-have settled. An already prepared update can also install on quit. Significant version
-transitions still ask before installation. Turning off automatic checks also pauses
-automatic installation. General → Updates shows the version and build number so two installations
-with the same version can be distinguished. Updates shows a configuration message
-when a build has no feed URL or Sparkle public key.
+Use General → Updates to turn off automatic installation or checks, or choose
+**Check for Updates…** at any time. Saved update preferences carry over across versions.
+Turning off automatic checks also pauses automatic installation. Updates shows the version
+and build number, or a configuration message when a build has no feed URL or Sparkle public key.
+
+If a scheduled check finds an update that needs your attention, a short solid up arrow
+replaces the hand in the menu bar. The Bluetooth glyph and upper status indicator stay in
+place. Choose **Update Available…** to see the release notes and install, defer, or skip the
+update. **Install and Relaunch** verifies the update and waits for current Bluetooth actions
+to finish before installing and reopening the app. Choosing **Remind Me Later** keeps the
+reminder for the running session. Starting installation, skipping the release, or turning
+off automatic checks hides it.
 
 ## Notes / limitations
 
