@@ -18,13 +18,14 @@ initial connection — only to react fast. This is a platform limitation, not a 
 
 **Manual connection is always allowed** via the in-app **Connect** action (click a
 device row's non-control area). The app gives the request up to 60 seconds to establish
-a permitted session. Confirming that session uses up the allowance, even if macOS did
-not send the connect notification. With auto-connect blocked, connecting from System
-Settings, Control Center, or the device itself looks like an automatic connection and
-is disconnected. After the app confirms the disconnect, the notification offers
-**Connect once** to start a manual connection. If the link is still coming up or
-the first disconnect attempt fails, a later successful attempt can send that
-notification once. The notification setting and reconnect limit still apply.
+a permitted session. A fresh Bluetooth reading can confirm the session even if macOS
+reports that the request failed or omits the connect notification. Confirmation uses up
+the allowance, and the session lasts until the connection ends. With auto-connect
+blocked, connecting from System Settings, Control Center, or the device itself looks like
+an automatic connection and is disconnected. After the app confirms the disconnect,
+the notification offers **Connect once** to start a manual connection. If the link is
+still coming up or the first disconnect attempt fails, a later successful attempt can
+send that notification once. The notification setting and reconnect limit still apply.
 Auto-connect blocking stays in effect for future connections.
 
 **Notify when blocked** is on by default. The app checks macOS notification access at

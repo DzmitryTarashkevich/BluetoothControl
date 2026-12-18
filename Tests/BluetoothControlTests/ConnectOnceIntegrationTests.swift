@@ -5,6 +5,60 @@ import Testing
 
 @MainActor
 struct ConnectOnceIntegrationTests {
+    @Test func connectOnceUsesFreshStateWhenTheNativeAttemptReportsFailure() async throws {
+        _ = NSApplication.shared
+        let address = "aa-01-02-03-04-05"
+        let controller = FakeController()
+        let notifier = FakeNotifier()
+        let clock = TestClock()
+        let defaults = makeDefaults()
+        controller.add(address)
+        Blocklist(defaults: defaults).setBlocked(true, address: address)
+        let app = AppDelegate(controller: controller, power: FakePowerController(), notifier: notifier,
+                              defaults: defaults, clock: clock)
+
+        controller.connectSucceeds = false
+        controller.probedConnectionStates[address] = true
+        let connected = try await connectOnce(address, notifier: notifier, state: app.appState)
+        #expect(connected)
+        #expect(app.coordinator.isPermitted(address))
+        #expect(app.appState.devices.first?.isConnected == true)
+
+        clock.advance(by: 90)
+        app.coordinator.sweepBlockedConnected(reason: "periodic")
+        await app.coordinator.waitForPendingDisconnects()
+        #expect(controller.forceDisconnectCalls.isEmpty)
+    }
+
+    @Test func lateConnectionResultCannotPermitAnAutomaticReconnect() async throws {
+        _ = NSApplication.shared
+        let address = "aa-01-02-03-04-05"
+        let controller = FakeController()
+        let notifier = FakeNotifier()
+        let defaults = makeDefaults()
+        controller.add(address)
+        Blocklist(defaults: defaults).setBlocked(true, address: address)
+        let app = AppDelegate(controller: controller, power: FakePowerController(), notifier: notifier,
+                              defaults: defaults, clock: TestClock())
+
+        controller.connectSucceeds = false
+        controller.beforeManualConnectResult = { [weak controller] in
+            guard let controller else { return }
+            controller.simulateConnection(address)
+            controller.simulateDisconnect(address)
+            // The new link arrives without a connect event, before the original request finishes.
+            controller.probedConnectionStates[address] = true
+        }
+        let connected = try await connectOnce(address, notifier: notifier, state: app.appState)
+        #expect(!connected)
+        #expect(!app.coordinator.isPermitted(address))
+
+        app.coordinator.sweepBlockedConnected(reason: "periodic")
+        await app.coordinator.waitForPendingDisconnects()
+        #expect(controller.forceDisconnectCalls == [address])
+        #expect(app.appState.devices.first?.isConnected == false)
+    }
+
     @Test func connectOnceClearsTheWarningAndAllowsOnlyTheCurrentSession() async throws {
         _ = NSApplication.shared
         let address = "aa-01-02-03-04-05"

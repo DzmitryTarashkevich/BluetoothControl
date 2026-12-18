@@ -93,15 +93,15 @@ final class ConnectEventCoordinator {
     }
 
     /// Stop enforcement retries, then let any close already sent to Bluetooth settle.
-    func prepareManualConnection(address: String) async {
-        guard !Task.isCancelled else { return }
+    func prepareManualConnection(address: String) async -> Bool {
+        guard !Task.isCancelled else { return false }
         let key = normalizeAddress(address)
         noteManualConnect(address: key)
-        guard let disconnect = disconnecting[key] else { return }
+        guard let disconnect = disconnecting[key] else { return true }
         await disconnect.value
-        guard !Task.isCancelled else { return }
-        // A late callback for the ending link may have used the first allowance.
+        guard !Task.isCancelled, manualGraceUntil[key] != nil else { return false }
         manualGraceUntil[key] = clock.now.addingTimeInterval(manualGraceWindow)
+        return true
     }
 
     /// Drop any open grace window for an address (e.g. on an explicit block).
@@ -214,6 +214,22 @@ final class ConnectEventCoordinator {
         permittedSessions[normalizeAddress(address)] != nil
     }
 
+    /// A late result cannot grant a new session after the request's allowance was consumed or revoked.
+    func completeManualConnection(address: String) -> Bool {
+        let key = normalizeAddress(address)
+        return confirmManualSession(key, now: clock.now) || permittedSessions[key] != nil || !isBlocked(key)
+    }
+
+    /// Promote a confirmed connection from temporary manual grace to a one-link session.
+    private func confirmManualSession(_ key: String, now: Date) -> Bool {
+        // A native close may still be settling on the previous link.
+        guard disconnecting[key] == nil, let until = manualGraceUntil[key], until > now else { return false }
+        lastHandled[key] = now
+        usage.markUsed(key, at: now)
+        permitCurrentSession(address: key, reason: "manual")
+        return true
+    }
+
     /// A watched device disconnected — end its permitted session so its next auto-connect
     /// is enforced normally.
     func deviceDisconnected(address: String) {
@@ -255,15 +271,7 @@ final class ConnectEventCoordinator {
 
         // Manual intent wins, even against the debounce: a connect inside an open
         // grace window (UI Connect) is user-initiated — allow it and consume the window.
-        if let until = manualGraceUntil[key], until > now {
-            lastHandled[key] = now
-            usage.markUsed(key, at: now)
-            if isBlocked(key) {
-                logEvent(Log.policy, "ALLOW (manual grace) — [\(diagnosticDeviceID(key))]")
-            }
-            permitCurrentSession(address: key, reason: "manual")
-            return
-        }
+        if confirmManualSession(key, now: now) { return }
 
         guard isBlocked(key) else {
             usage.markUsed(key, at: now)
@@ -276,8 +284,7 @@ final class ConnectEventCoordinator {
             return
         }
 
-        // Wake automation confirms the lasting session after settling this specific link.
-        guard wakeAllowance?.addresses.contains(key) != true else { return }
+        guard shouldDisconnect(key) else { return }
         pendingBlockNotices.insert(key)
 
         // Debounce duplicate callbacks, but never drop them: re-evaluate once the window ends.
@@ -393,6 +400,7 @@ final class ConnectEventCoordinator {
                         deferredPairingConnections[address] = device.name
                         continue
                     }
+                    if confirmManualSession(address, now: clock.now) { continue }
                     guard needsRecheck(address) else { continue }
                     evaluateBlocked(address, name: device.name,
                                     trigger: "sweep: \(reason)")

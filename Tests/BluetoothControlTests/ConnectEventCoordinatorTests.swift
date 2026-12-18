@@ -219,7 +219,7 @@ struct ConnectEventCoordinatorTests {
         for await _ in disconnectStarted { break }
 
         let manual = Task {
-            await coordinator.prepareManualConnection(address: addr)
+            #expect(await coordinator.prepareManualConnection(address: addr))
             return controller.isConnected(addr)
         }
         for _ in 0..<100 where !coordinator.permitsBatteryRead(address: addr) {
@@ -227,12 +227,12 @@ struct ConnectEventCoordinatorTests {
         }
         #expect(coordinator.permitsBatteryRead(address: addr))
 
-        // A duplicate callback for the old link can consume the allowance that stops
-        // retries. Then the already-issued close ends that session.
+        // A duplicate callback for the old link must leave the new manual allowance pending.
         coordinator.connectEventReceived(address: addr, name: "Test headset")
+        #expect(!coordinator.isPermitted(addr))
         controller.setConnected(addr, false)
         coordinator.deviceDisconnected(address: addr)
-        #expect(!coordinator.permitsBatteryRead(address: addr))
+        #expect(coordinator.permitsBatteryRead(address: addr))
         commandCompleted.yield()
         commandCompleted.finish()
 
@@ -279,6 +279,27 @@ struct ConnectEventCoordinatorTests {
         coordinator.deviceDisconnected(address: addr)
         controller.setConnected(addr, false)
         clock.advance(by: 5)
+        await autoConnect()
+        #expect(controller.forceDisconnectCalls == [addr])
+    }
+
+    @Test func sweepConfirmsManualSessionWhenTheConnectEventReportsDisconnected() async {
+        coordinator.noteManualConnect(address: addr)
+        coordinator.connectEventReceived(address: addr, name: "Test headset")
+        controller.probedConnectionStates[addr] = true
+
+        clock.advance(by: 30)
+        coordinator.sweepBlockedConnected(reason: "periodic")
+        await coordinator.waitForPendingDisconnects()
+        #expect(coordinator.isPermitted(addr))
+
+        clock.advance(by: 60)
+        coordinator.sweepBlockedConnected(reason: "periodic")
+        await coordinator.waitForPendingDisconnects()
+        #expect(controller.isConnected(addr))
+        #expect(controller.forceDisconnectCalls.isEmpty)
+
+        coordinator.deviceDisconnected(address: addr)
         await autoConnect()
         #expect(controller.forceDisconnectCalls == [addr])
     }

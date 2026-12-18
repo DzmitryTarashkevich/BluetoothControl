@@ -9,6 +9,7 @@ final class FakeController: BluetoothDeviceControlling {
     var devices: [String: Device] = [:]
     var disconnectSucceeds = true
     var connectSucceeds = true
+    var beforeManualConnectResult: (() -> Void)?
     var afterDisconnectRequest: (() async -> Void)?
     var probedConnectionStates: [String: Bool] = [:]
     var connectionProbeUnavailable = false
@@ -82,6 +83,7 @@ final class FakeController: BluetoothDeviceControlling {
     func manualConnect(address: String) async -> Bool {
         guard devices[address] != nil else { return false }
         if isConnected(address) { return true }
+        beforeManualConnectResult?()
         guard connectSucceeds else { return false }
         simulateConnection(address)
         return true

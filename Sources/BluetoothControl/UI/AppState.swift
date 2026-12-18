@@ -377,12 +377,13 @@ final class AppState: ObservableObject {
         if wakeAllowanceID == id { wakeAllowanceID = nil }
     }
 
+    @discardableResult
     private func performConnection(address: String, manual: Bool, wakeAllowance: UUID? = nil,
-                                   eligible: () -> Bool = { true }) async {
+                                   eligible: () -> Bool = { true }) async -> Bool {
         guard !Task.isCancelled, eligible(), power.isAuthorized,
-              let device = controller.enumeratePaired(includeBattery: false).first(where: { $0.address == address }) else { return }
+              let device = controller.enumeratePaired(includeBattery: false).first(where: { $0.address == address }) else { return false }
         let alreadyConnected = power.isPoweredOn && device.isConnected
-        if !manual, alreadyConnected, wakeAllowance == nil { return }
+        if !manual, alreadyConnected, wakeAllowance == nil { return true }
         var wakeProgressID: UUID?
         var succeeded = false
         if !manual, !alreadyConnected, var connectingDevice = devices.first(where: { $0.address == address }) {
@@ -395,22 +396,31 @@ final class AppState: ObservableObject {
             if let id = wakeProgressID { actionCompleted.send((address, succeeded, id)) }
         }
         if !power.isPoweredOn {
-            guard await power.powerOnAndWait(), !Task.isCancelled, eligible() else { return }
+            guard await power.powerOnAndWait(), !Task.isCancelled, eligible() else { return false }
         }
-        guard !Task.isCancelled, eligible(), power.isPoweredOn else { return }
+        guard !Task.isCancelled, eligible(), power.isPoweredOn else { return false }
 
         func connectDevice() async -> Bool {
             guard !Task.isCancelled, eligible(), power.isPoweredOn else { return false }
-            let connected = await controller.manualConnect(address: address)
+            var connected = await controller.manualConnect(address: address)
+            if manual, !connected, !Task.isCancelled, power.isPoweredOn {
+                // The native attempt can time out while macOS already has a live link.
+                let states = await controller.refreshConnectionStates(addresses: [address])
+                let state = states[address] ?? .unknown
+                logEvent(Log.connect, "MANUAL connect fresh state [\(diagnosticDeviceID(address))] \(state.rawValue)")
+                connected = state == .connected
+            }
             return connected && !Task.isCancelled && eligible() && power.isPoweredOn
         }
 
         if let wakeAllowance {
             succeeded = await coordinator.connectWithWakeAllowance(address: address, id: wakeAllowance, connect: connectDevice)
         } else {
-            if manual { await coordinator.prepareManualConnection(address: address) }
+            if manual {
+                guard await coordinator.prepareManualConnection(address: address) else { return false }
+            }
             succeeded = await connectDevice()
-            if succeeded && manual { coordinator.permitCurrentSession(address: address, reason: "manual") }
+            if succeeded && manual { succeeded = coordinator.completeManualConnection(address: address) }
         }
         if succeeded {
             usage.markUsed(address)
@@ -419,15 +429,17 @@ final class AppState: ObservableObject {
                 clearBlockedBadge()
             }
         }
+        return succeeded
     }
 
     func connect(_ device: BTDevice) {
         cancelWakeConnections()
         let addr = device.address
+        var succeeded = false
         runBusy(addr) {
-            await self.performConnection(address: addr, manual: true)
+            succeeded = await self.performConnection(address: addr, manual: true)
         } completion: {
-            let success = self.devices.first(where: { $0.address == addr })?.isConnected == true
+            let success = succeeded && self.devices.first(where: { $0.address == addr })?.isConnected == true
             self.actionCompleted.send((addr, success, nil))
         }
     }
