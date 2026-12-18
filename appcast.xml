@@ -6,6 +6,16 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Bluetooth Control</title>
         <item>
+            <title>0.1.4</title>
+            <pubDate>Fri, 18 Dec 2026 20:46:00 +0100</pubDate>
+            <sparkle:version>5</sparkle:version>
+            <sparkle:shortVersionString>0.1.4</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[- Fixed an issue where Bluetooth Control could disconnect a device you had connected manually if macOS failed to report the connection correctly. Auto-connect blocking still applies after that session ends.
+]]></description>
+            <enclosure url="https://github.com/DzmitryTarashkevich/BluetoothControl/releases/download/v0.1.4/BluetoothControl.zip" length="3634881" type="application/octet-stream" sparkle:edSignature="BGu8nLhTdM66l6azSAf3fzHZVk7KMhXRBDjceHodlQenLT4jcHQKa6j9dBACkb/7GcgnYz86yqWCj+O13KlOCg=="/>
+        </item>
+        <item>
             <title>0.1.3</title>
             <pubDate>Wed, 09 Dec 2026 20:03:03 +0100</pubDate>
             <sparkle:version>4</sparkle:version>
@@ -48,6 +58,6 @@ If macOS blocks the app, open **System Settings → Privacy & Security**, scroll
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: j2huSDKV6QZ/3OnQSgzJ1A4Ttzf3RZUY59NPNJI4QB68zRNzx0PToztVywuVbMDCXz/fCEEoZWPjQvMI+HAGDg==
-length: 3502
+edSignature: as7cCBbCtSYTywLFKWIkLK7q67vtTwbvq3Zh5bgMndRCMxANaS1wJFuVjUTy0niQHagnYfaqnoG7VHrG/THPCQ==
+length: 4409
 -->
